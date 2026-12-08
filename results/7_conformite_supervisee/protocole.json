@@ -1,0 +1,837 @@
+{
+  "schema_version": 1,
+  "protocol_id": "supervise-sabot-fini-v1",
+  "phase": "A",
+  "status": "proposed_awaiting_user_validation_benchmark_not_executed",
+  "reference_commit": "4367b7346e265cc459e7231ddcb6dd24d22df5f9",
+  "generator": "src.shoe.game.dealer_dataset",
+  "classes": [
+    17,
+    18,
+    19,
+    20,
+    21,
+    22
+  ],
+  "class_names": [
+    "17",
+    "18",
+    "19",
+    "20",
+    "21",
+    "BUST"
+  ],
+  "development": {
+    "n": 100000,
+    "seed": 2026120701,
+    "status": "proposed_reuse_of_previously_profiled_sample_requires_validation"
+  },
+  "final_test": {
+    "n": 20000,
+    "seed": 2026120702,
+    "status": "reserved_not_generated"
+  },
+  "cv": {
+    "method": "StratifiedKFold",
+    "n_splits": 5,
+    "shuffle": true,
+    "random_state": 2026120703
+  },
+  "estimator_seed": 2026120704,
+  "primary_metric": "log_loss",
+  "search": {
+    "method": "GridSearchCV",
+    "scoring": "neg_log_loss",
+    "refit": false,
+    "n_jobs": 1,
+    "error_score": "raise"
+  },
+  "baseline": {
+    "estimator": "DummyClassifier",
+    "strategy": "prior",
+    "fit_scope": "training_fold_only"
+  },
+  "logistic": {
+    "transform": "src.shoe.models.features",
+    "estimator": "LogisticRegression",
+    "fixed": {
+      "solver": "lbfgs",
+      "max_iter": 5000,
+      "tol": 1e-08,
+      "fit_intercept": true,
+      "class_weight": null
+    },
+    "regularization": "L2, installed default at locked scikit-learn version",
+    "grid": {
+      "C": [
+        0.01,
+        0.1,
+        1.0,
+        10.0,
+        100.0
+      ]
+    },
+    "candidates": 5
+  },
+  "boosting": {
+    "transform": "src.shoe.models.Boosting._x",
+    "estimator": "HistGradientBoostingClassifier",
+    "fixed": {
+      "loss": "log_loss",
+      "learning_rate": 0.05,
+      "categorical_features": [
+        0
+      ],
+      "early_stopping": false,
+      "min_samples_leaf": 20,
+      "max_bins": 255,
+      "max_depth": null,
+      "class_weight": null,
+      "random_state": 2026120704
+    },
+    "grid": {
+      "max_iter": [
+        20,
+        60,
+        120
+      ],
+      "max_leaf_nodes": [
+        15,
+        31
+      ],
+      "l2_regularization": [
+        0.0,
+        1.0
+      ]
+    },
+    "candidates": 12
+  },
+  "naive_bayes": {
+    "estimator": "CategoricalNB",
+    "transform": "raw X copied; upcard column minus one; unseen counts unchanged",
+    "fixed": {
+      "alpha": 1.0,
+      "force_alpha": true,
+      "fit_prior": true,
+      "class_prior": null,
+      "min_categories": [
+        10,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        17
+      ]
+    },
+    "candidates": 1
+  },
+  "selection": {
+    "criterion": "minimum mean validation log_loss over the five shared folds",
+    "tie_absolute_tolerance": 1e-12,
+    "family_tie_order": [
+      "baseline",
+      "naive_bayes",
+      "logistic",
+      "boosting"
+    ],
+    "configuration_tie_order": "ascending numeric tuple: C for logistic; (max_iter,max_leaf_nodes,l2_regularization) for boosting",
+    "final_refits": "one per family on all development rows; winner fixed before any final test access"
+  },
+  "secondary_metrics": {
+    "accuracy": "argmax with ties resolved in class order",
+    "macro_f1": {
+      "labels": [
+        17,
+        18,
+        19,
+        20,
+        21,
+        22
+      ],
+      "zero_division": 0
+    },
+    "calibration": {
+      "kind": "one_vs_rest reliability curves for all six classes",
+      "bin_edges": [
+        0.0,
+        0.1,
+        0.2,
+        0.3,
+        0.4,
+        0.5,
+        0.6,
+        0.7,
+        0.8,
+        0.9,
+        1.0
+      ],
+      "empty_bins": "omit",
+      "scope": "final frozen models"
+    },
+    "confusion_matrix": "counts and row-normalized, class order 17..22"
+  },
+  "execution_budget": {
+    "cv_fits": 95,
+    "final_refits": 4,
+    "total_fits": 99,
+    "threads_per_process": 1
+  },
+  "test_access": "single final evaluation of four frozen family representatives, no selection from test scores",
+  "excluded_in_phase_a": [
+    "model fitting",
+    "hyperparameter search",
+    "final test generation",
+    "test metrics",
+    "RL retraining",
+    "SHAP"
+  ],
+  "scope": {
+    "task": "multiclass dealer outcome probability prediction",
+    "population": "independent partial one-deck shoes from dealer_dataset; not on-policy game trajectories",
+    "finite_shoe": true,
+    "deck_counts": [
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      16
+    ],
+    "stand_on_soft_17": true,
+    "prior_visible_cards_inclusive": [
+      2,
+      37
+    ],
+    "external_data": false,
+    "excluded": [
+      "RL campaigns",
+      "SHAP",
+      "final report",
+      "web integration"
+    ]
+  },
+  "target": {
+    "name": "dealer_outcome",
+    "dtype": "int64",
+    "classes": [
+      17,
+      18,
+      19,
+      20,
+      21,
+      22
+    ],
+    "meaning": {
+      "17": "final total 17",
+      "18": "final total 18",
+      "19": "final total 19",
+      "20": "final total 20",
+      "21": "final total 21 including natural blackjack",
+      "22": "BUST: any final total above 21"
+    },
+    "probability_order": [
+      17,
+      18,
+      19,
+      20,
+      21,
+      22
+    ]
+  },
+  "variables": {
+    "raw": [
+      {
+        "column": 0,
+        "name": "upcard",
+        "dtype": "int64",
+        "domain": [
+          1,
+          10
+        ],
+        "role": "predictor"
+      },
+      {
+        "column": 1,
+        "name": "unseen_1",
+        "dtype": "int64",
+        "domain": [
+          0,
+          4
+        ],
+        "meaning": "count of unseen cards including dealer hidden card",
+        "role": "predictor"
+      },
+      {
+        "column": 2,
+        "name": "unseen_2",
+        "dtype": "int64",
+        "domain": [
+          0,
+          4
+        ],
+        "meaning": "count of unseen cards including dealer hidden card",
+        "role": "predictor"
+      },
+      {
+        "column": 3,
+        "name": "unseen_3",
+        "dtype": "int64",
+        "domain": [
+          0,
+          4
+        ],
+        "meaning": "count of unseen cards including dealer hidden card",
+        "role": "predictor"
+      },
+      {
+        "column": 4,
+        "name": "unseen_4",
+        "dtype": "int64",
+        "domain": [
+          0,
+          4
+        ],
+        "meaning": "count of unseen cards including dealer hidden card",
+        "role": "predictor"
+      },
+      {
+        "column": 5,
+        "name": "unseen_5",
+        "dtype": "int64",
+        "domain": [
+          0,
+          4
+        ],
+        "meaning": "count of unseen cards including dealer hidden card",
+        "role": "predictor"
+      },
+      {
+        "column": 6,
+        "name": "unseen_6",
+        "dtype": "int64",
+        "domain": [
+          0,
+          4
+        ],
+        "meaning": "count of unseen cards including dealer hidden card",
+        "role": "predictor"
+      },
+      {
+        "column": 7,
+        "name": "unseen_7",
+        "dtype": "int64",
+        "domain": [
+          0,
+          4
+        ],
+        "meaning": "count of unseen cards including dealer hidden card",
+        "role": "predictor"
+      },
+      {
+        "column": 8,
+        "name": "unseen_8",
+        "dtype": "int64",
+        "domain": [
+          0,
+          4
+        ],
+        "meaning": "count of unseen cards including dealer hidden card",
+        "role": "predictor"
+      },
+      {
+        "column": 9,
+        "name": "unseen_9",
+        "dtype": "int64",
+        "domain": [
+          0,
+          4
+        ],
+        "meaning": "count of unseen cards including dealer hidden card",
+        "role": "predictor"
+      },
+      {
+        "column": 10,
+        "name": "unseen_10",
+        "dtype": "int64",
+        "domain": [
+          0,
+          16
+        ],
+        "meaning": "count of unseen cards including dealer hidden card",
+        "role": "predictor"
+      }
+    ],
+    "constraints": {
+      "unseen_sum_inclusive": [
+        14,
+        49
+      ],
+      "upcard_removed": true
+    },
+    "transformed": {
+      "composition": "[1, unseen_1/N, ..., unseen_10/N, N/52], N=sum(unseen)",
+      "logistic": "10 upcard indicator blocks times composition; 120 columns",
+      "boosting": "[upcard, unseen_1/N, ..., unseen_10/N, N/52]; 12 columns, first categorical",
+      "naive_bayes": "[upcard-1, unseen_1, ..., unseen_10]; 11 categorical integer columns"
+    },
+    "learned_preprocessing": false
+  },
+  "models": {
+    "baseline": "baseline",
+    "classical_families": {
+      "logistic": "discriminative linear multinomial classifier",
+      "boosting": "tree ensemble",
+      "naive_bayes": "generative categorical probabilistic classifier"
+    },
+    "configuration_keys": [
+      "baseline",
+      "logistic",
+      "boosting",
+      "naive_bayes"
+    ]
+  },
+  "data_audit": {
+    "source": "src.shoe.game.dealer_dataset at reference_commit",
+    "n": 100000,
+    "seed": 2026120701,
+    "reason": "No raw historical X/y dataset found in inspected checkout; reuse profile already calculated before receipt of complete instructions. No new simulation on this correction turn.",
+    "applies_to": "all sample statistics in profile; fold statistics additionally use cv.random_state",
+    "profile": {
+      "n": 100000,
+      "shape_X": [
+        100000,
+        11
+      ],
+      "dtype_X": "int64",
+      "dtype_y": "int64",
+      "sha256_X_then_y_int64_le_C": "f085e66b8fd2a623229ed0f2809e74e8b9f42f43eb2d6a5734e266d467c803f6",
+      "class_counts": {
+        "17": 14667,
+        "18": 13739,
+        "19": 13681,
+        "20": 17375,
+        "21": 12204,
+        "22": 28334
+      },
+      "class_proportions": {
+        "17": 0.14667,
+        "18": 0.13739,
+        "19": 0.13681,
+        "20": 0.17375,
+        "21": 0.12204,
+        "22": 0.28334
+      },
+      "missing_cells_X": 0,
+      "missing_cells_y": 0,
+      "invalid_rows": {
+        "upcard": 0,
+        "count_bounds": 0,
+        "upcard_not_removed": 0,
+        "remaining_total": 0,
+        "target": 0,
+        "any": 0
+      },
+      "columns": {
+        "upcard": {
+          "min": 1,
+          "max": 10,
+          "unique_values": 10
+        },
+        "unseen_1": {
+          "min": 0,
+          "max": 4,
+          "unique_values": 5
+        },
+        "unseen_2": {
+          "min": 0,
+          "max": 4,
+          "unique_values": 5
+        },
+        "unseen_3": {
+          "min": 0,
+          "max": 4,
+          "unique_values": 5
+        },
+        "unseen_4": {
+          "min": 0,
+          "max": 4,
+          "unique_values": 5
+        },
+        "unseen_5": {
+          "min": 0,
+          "max": 4,
+          "unique_values": 5
+        },
+        "unseen_6": {
+          "min": 0,
+          "max": 4,
+          "unique_values": 5
+        },
+        "unseen_7": {
+          "min": 0,
+          "max": 4,
+          "unique_values": 5
+        },
+        "unseen_8": {
+          "min": 0,
+          "max": 4,
+          "unique_values": 5
+        },
+        "unseen_9": {
+          "min": 0,
+          "max": 4,
+          "unique_values": 5
+        },
+        "unseen_10": {
+          "min": 0,
+          "max": 16,
+          "unique_values": 17
+        }
+      },
+      "remaining_total_counts": {
+        "14": 2760,
+        "15": 2819,
+        "16": 2780,
+        "17": 2756,
+        "18": 2727,
+        "19": 2780,
+        "20": 2750,
+        "21": 2768,
+        "22": 2804,
+        "23": 2813,
+        "24": 2806,
+        "25": 2742,
+        "26": 2733,
+        "27": 2822,
+        "28": 2834,
+        "29": 2833,
+        "30": 2769,
+        "31": 2810,
+        "32": 2708,
+        "33": 2826,
+        "34": 2736,
+        "35": 2783,
+        "36": 2679,
+        "37": 2778,
+        "38": 2812,
+        "39": 2720,
+        "40": 2856,
+        "41": 2800,
+        "42": 2717,
+        "43": 2729,
+        "44": 2772,
+        "45": 2832,
+        "46": 2781,
+        "47": 2708,
+        "48": 2803,
+        "49": 2854
+      },
+      "duplicates": {
+        "definition": "exact duplicate = identical eleven X columns AND identical y; excess counts exclude first row",
+        "unique_X_y": 96830,
+        "exact_duplicate_excess_rows": 3170,
+        "unique_X": 92724,
+        "repeated_X_excess_rows": 7276,
+        "repeated_X_groups": 3282,
+        "rows_in_repeated_X_groups": 10558,
+        "max_X_multiplicity": 73,
+        "X_groups_with_multiple_targets": 2760
+      },
+      "deterministic_transforms": {
+        "composition": {
+          "shape": [
+            100000,
+            12
+          ],
+          "dtype": "float64",
+          "nonfinite_cells": 0
+        },
+        "logistic": {
+          "shape": [
+            100000,
+            120
+          ],
+          "dtype": "float64",
+          "nonfinite_cells": 0
+        },
+        "boosting": {
+          "shape": [
+            100000,
+            12
+          ],
+          "dtype": "float64",
+          "nonfinite_cells": 0
+        }
+      },
+      "development_seed": 2026120701,
+      "folds": [
+        {
+          "fold": 0,
+          "train_n": 80000,
+          "validation_n": 20000,
+          "train_classes": {
+            "17": 11734,
+            "18": 10991,
+            "19": 10945,
+            "20": 13900,
+            "21": 9763,
+            "22": 22667
+          },
+          "validation_classes": {
+            "17": 2933,
+            "18": 2748,
+            "19": 2736,
+            "20": 3475,
+            "21": 2441,
+            "22": 5667
+          }
+        },
+        {
+          "fold": 1,
+          "train_n": 80000,
+          "validation_n": 20000,
+          "train_classes": {
+            "17": 11734,
+            "18": 10991,
+            "19": 10945,
+            "20": 13900,
+            "21": 9763,
+            "22": 22667
+          },
+          "validation_classes": {
+            "17": 2933,
+            "18": 2748,
+            "19": 2736,
+            "20": 3475,
+            "21": 2441,
+            "22": 5667
+          }
+        },
+        {
+          "fold": 2,
+          "train_n": 80000,
+          "validation_n": 20000,
+          "train_classes": {
+            "17": 11734,
+            "18": 10991,
+            "19": 10944,
+            "20": 13900,
+            "21": 9764,
+            "22": 22667
+          },
+          "validation_classes": {
+            "17": 2933,
+            "18": 2748,
+            "19": 2737,
+            "20": 3475,
+            "21": 2440,
+            "22": 5667
+          }
+        },
+        {
+          "fold": 3,
+          "train_n": 80000,
+          "validation_n": 20000,
+          "train_classes": {
+            "17": 11733,
+            "18": 10991,
+            "19": 10945,
+            "20": 13900,
+            "21": 9763,
+            "22": 22668
+          },
+          "validation_classes": {
+            "17": 2934,
+            "18": 2748,
+            "19": 2736,
+            "20": 3475,
+            "21": 2441,
+            "22": 5666
+          }
+        },
+        {
+          "fold": 4,
+          "train_n": 80000,
+          "validation_n": 20000,
+          "train_classes": {
+            "17": 11733,
+            "18": 10992,
+            "19": 10945,
+            "20": 13900,
+            "21": 9763,
+            "22": 22667
+          },
+          "validation_classes": {
+            "17": 2934,
+            "18": 2747,
+            "19": 2736,
+            "20": 3475,
+            "21": 2441,
+            "22": 5667
+          }
+        }
+      ],
+      "fold_ids_sha256_int64_le_C": "7263a83cf87b3a5420776f7ff5ef53e088447ef0b9acc8e623917713b8eb73ae",
+      "checks": {
+        "validation_partition_complete": true,
+        "train_validation_indices_disjoint": true,
+        "final_test_generated": false,
+        "models_fitted": 0
+      },
+      "provenance": {
+        "reference_commit": "4367b7346e265cc459e7231ddcb6dd24d22df5f9",
+        "protocol_sha256": "58f902560a94d634616a70bda5bb3026a33301031734d07cc0c71f72e5c05419",
+        "sources_sha256": {
+          "src/shoe/game.py": "afa710444c0a117fee4461b4904f63b2cd2f10dff728fcbcafa6432d7aa94e0a",
+          "src/shoe/models.py": "b191578d5bc99c94ebf32c03b760f10abd9125ee3ae36655c6bcb32daebebde1",
+          "scripts/audit_supervised_data.py": "3203e07089a472581cdd60e248f357d0f16242b6c5a53af2ef5087460ebba57a",
+          "uv.lock": "6d6523b58590371aafefb086dc692711e8e810c027759bf9274b549f154f0653"
+        },
+        "python": "3.12.7",
+        "numpy": "2.5.4",
+        "scikit_learn": "1.9.1",
+        "random_generator": "PCG64"
+      }
+    },
+    "provenance_note": "profile.provenance.protocol_sha256 identifies the earlier protocol before this correction, not the current JSON. The old audit script digest is retained only as historical provenance; no script is part of the three-file delivery.",
+    "historical_sources": [
+      {
+        "path": "results/5_sabot_fini/supervised.csv",
+        "records": 153,
+        "fitted_records": 144,
+        "exact_reference_records": 9,
+        "groups": 9,
+        "training_sizes": [
+          1000,
+          5000,
+          20000,
+          100000
+        ],
+        "train_seed": "120000+10i",
+        "validation_n": 10000,
+        "validation_seed": "125000+10i",
+        "test_n": 3000,
+        "test_seed": "128000+10i",
+        "i_inclusive": [
+          0,
+          8
+        ]
+      },
+      {
+        "path": "results/6_confirmation_sabot/mesures/supervised.csv",
+        "records": 18,
+        "training_n": 100000,
+        "train_seed": "220000+10i",
+        "validation_n": 10000,
+        "validation_seed": "225000+10i",
+        "test_n": 3000,
+        "test_seed": "228000+10i",
+        "i_inclusive": [
+          0,
+          8
+        ]
+      }
+    ]
+  },
+  "leakage_precautions": [
+    "No final-test generation or inspection until model family, parameters, transformations and artifacts are frozen.",
+    "Fit class priors and all learned parameters only on the training portion of each fold.",
+    "Use identical precomputed row splits for all candidates.",
+    "No grouping by repeated X for independent simulated rows; require session/shoe groups if data source changes to trajectories.",
+    "Do not call historical constructors with internal holdout tuning inside CV.",
+    "Never select winner, features, thresholds or calibration from final test.",
+    "Use separate generator instances and seeds for development and final test.",
+    "Preserve legitimate repeated states; no test-dependent deduplication.",
+    "Record source, dataset, split and model hashes and code/dependency versions before final evaluation."
+  ],
+  "expected_results": {
+    "status": "future_outputs_only_no_scores_or_winner_available",
+    "outputs": [
+      "split manifest and hashes",
+      "per-candidate per-fold CV log-loss, mean, standard deviation and runtime",
+      "frozen selection manifest identifying winner without test access",
+      "one fitted representative per family and artifact hashes",
+      "single final-test evaluation with log-loss, accuracy, macro-F1, calibration curves and confusion matrices",
+      "discussion of errors, dependence, simulation bias and generalization limits"
+    ],
+    "phase_a_files": [
+      "docs/protocole_conformite.md",
+      "docs/audit_donnees.md",
+      "results/7_conformite_supervisee/protocole.json"
+    ]
+  },
+  "execution_state": {
+    "profiling_performed": true,
+    "profiling_n": 100000,
+    "profiling_seed": 2026120701,
+    "fold_indices_prepared_before_complete_instructions": true,
+    "cv_model_evaluation_executed": false,
+    "grid_search_executed": false,
+    "models_fitted": 0,
+    "rl_training_executed": false,
+    "final_test_generated": false,
+    "final_test_evaluated": false,
+    "benchmark_executed": false,
+    "new_simulation_after_complete_instructions": false,
+    "historical_tracked_files_modified_at_delivery": false,
+    "next_action": "Await user validation; no automatic benchmark execution."
+  },
+  "licenses": {
+    "code": {
+      "license": "MIT",
+      "source": "LICENSE",
+      "copyright": "2026 Alessandro Daouk et Wassim Ghnaya"
+    },
+    "generated_data": {
+      "provenance": "local simulations from repository generator, no external dataset",
+      "explicit_output_license_found": false,
+      "status": "No automatic MIT attribution to generated observations; authors must clarify reuse terms."
+    },
+    "artifacts": {
+      "scope": [
+        "generated datasets",
+        "trained model weights",
+        "result tables",
+        "figures"
+      ],
+      "explicit_specific_terms_found": false,
+      "status": "Scope of root LICENSE for generated artifacts is not explicitly established in inspected files; clarification required, no license assigned in phase A."
+    }
+  },
+  "pending_validation": [
+    {
+      "id": "sample_sizes",
+      "proposal": "Reuse 100000 profiled development rows, reserve 20000 fresh test rows with specified distinct seeds.",
+      "basis": "Historical largest finite-shoe training size is 100000; no formal power or runtime analysis for 20000 test rows."
+    },
+    {
+      "id": "naive_bayes",
+      "proposal": "CategoricalNB on raw discrete counts, alpha=1 and fixed legal category ranges.",
+      "basis": "Discrete bounded variables; conditional independence knowingly approximate; no comparative experiment yet."
+    },
+    {
+      "id": "search_budget",
+      "proposal": "5 logistic and 12 boosting configurations, 95 CV fits then 4 refits; one process/thread.",
+      "basis": "Existing C grid and historical iteration range; leaf/penalty choices pragmatic, not experimentally optimal."
+    },
+    {
+      "id": "reporting_rules",
+      "proposal": "Log-loss winner including baseline, fixed deterministic tie order, single final evaluation of four frozen representatives.",
+      "basis": "Avoid test-based selection; operational choices must be agreed before training."
+    },
+    {
+      "id": "artifact_reuse",
+      "proposal": "Authors explicitly choose or confirm terms for generated data and artifacts in a later authorized phase.",
+      "basis": "Root MIT file does not explicitly identify generated outputs."
+    }
+  ]
+}
