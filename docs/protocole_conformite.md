@@ -1,19 +1,20 @@
 # Protocole du benchmark supervisé — sabot fini
 
 Version `supervise-sabot-fini-v1`, phase A, définie le 7 décembre 2026,
-vérifications finalisées le 8 décembre 2026.
+profil vérifié le 8 décembre et règles de sélection finalisées le 9 décembre 2026.
 
-**Statut : protocole proposé, en attente de validation ; benchmark non exécuté.**
+**Statut : Phase A clôturée après validation des corrections ; benchmark non exécuté.**
 Seuls un profilage de données et la préparation d'indices de plis ont eu lieu avant
 réception de la fin des consignes. Aucune validation croisée avec ajustement ou
 évaluation de modèle, aucun GridSearchCV et aucun entraînement n'ont été exécutés.
 Le test final n'est pas généré. Aucune nouvelle partition n'est calculée après
-réception du complément ; la réalisation du benchmark attend votre validation.
+réception du complément ; la Phase B attend un signal explicite de démarrage.
 
 Le contrôle initial donne la branche `main`, un répertoire Git propre et le commit
 `4367b7346e265cc459e7231ddcb6dd24d22df5f9`, exactement celui de l'audit.
 Le tag `avant-consignes-de-Kheireddin-Kadri` conserve cette référence. Les ajouts
-de phase A sont locaux ; ils ne changent ni les modèles livrés ni les campagnes 1 à 6.
+initiaux de phase A ont été publiés au commit `463eafc` ; ils ne changent ni les
+modèles livrés ni les campagnes 1 à 6.
 La fin des consignes, reçue ensuite, a été intégrée : seuls les trois fichiers
 demandés sont livrés. Les README ont été remis à leur contenu historique.
 
@@ -207,28 +208,57 @@ courbes un-contre-tous, dix intervalles fixes de largeur 0,1 ; intervalles ferm�
 probabilité moyenne et fréquence réelle, omettre les intervalles vides.
 Pas de sélection par F1, de recalibration ni de tuning des seuils sur le test.
 
-Retenir la configuration de plus faible log-loss CV moyenne dans chaque famille,
-puis le gagnant selon le même critère entre les quatre familles. En cas d'écart
-absolu inférieur ou égal à `1e-12`, utiliser l'ordre baseline, Naive Bayes,
-logistique, boosting ; dans une grille, l'ordre numérique croissant des tuples
-`C` ou `(max_iter,max_leaf_nodes,l2_regularization)`. Cet ordre arbitraire mais
-déterministe évite de décider après consultation du test. Un gagnant situé au bord
-de la grille sera signalé comme limite, sans extension automatique de la recherche.
+Retenir d'abord une configuration par famille sur la log-loss CV moyenne, puis
+formaliser **deux sélections distinctes**, exclusivement sur ces scores CV et
+avant toute consultation du test final :
+
+- **Gagnant global du benchmark** : meilleur des quatre représentants, baseline
+  globale comprise.
+- **Modèle destiné à SHAP** : meilleur des trois représentants classiques
+  (Naive Bayes catégoriel, logistique, gradient boosting), baseline exclue.
+
+Si la baseline gagne, elle conserve ce statut dans les conclusions scientifiques.
+Le modèle classique retenu pour SHAP ne doit alors pas être présenté comme supérieur
+à la baseline. Si un modèle classique gagne globalement, il est aussi celui retenu
+pour SHAP. Cette règle choisit le modèle à interpréter ; elle ne lance pas SHAP.
+
+**Départage commun à chaque sélection** (configuration dans une famille, gagnant
+global et modèle destiné à SHAP) : calculer la perte minimale `L_min` dans
+l'ensemble de candidats considéré, retenir tous ceux tels que
+`L <= L_min + 1e-12`, puis appliquer l'ordre déterministe suivant :
+
+- Entre familles : baseline, Naive Bayes, logistique, boosting ; pour SHAP,
+  restreindre cet ordre aux trois familles classiques.
+- Dans une grille : ordre numérique lexicographique croissant des tuples
+  `C` ou `(max_iter,max_leaf_nodes,l2_regularization)`.
+
+Comparer chaque perte au **minimum de l'ensemble**, jamais successivement à une
+perte déjà départagée. La tolérance absolue `1e-12` est une convention numérique,
+pas un seuil d'équivalence statistique. La sélection doit être indépendante de
+l'ordre d'énumération des configurations par scikit-learn : exploiter explicitement
+les pertes et paramètres de `cv_results_`, sans assimiler automatiquement
+`best_index_` ou `best_params_` au choix de ce protocole. Conserver `refit=False`.
+L'implémentation de cette règle et son test de permutation des candidats seront
+réalisés en Phase B, sans exécution dans cette phase documentaire.
+
+Un gagnant situé au bord de la grille sera signalé comme limite, sans extension
+automatique de la recherche.
 
 **Séquence obligatoire à implémenter en phase B :**
 
 1. Vérifier les empreintes des données, du protocole, du générateur et des plis.
    Versionner le protocole avant le premier entraînement.
 2. Exécuter uniquement sur le développement. Archiver les scores CV complets,
-   les paramètres, les avertissements et le choix final. La commande de sélection
+   les paramètres, les avertissements, le gagnant global et le modèle destiné à
+   SHAP. La commande de sélection
    ne génère et ne charge jamais de test.
 3. Réajuster les quatre représentants choisis sur tout le développement. Enregistrer
-   les modèles et leurs SHA256, le gagnant, le commit de code, les dépendances,
+   les modèles et leurs SHA256, les deux sélections, le commit de code, les dépendances,
    les transformations et les métriques prévues dans `selection.json`.
 4. Seulement après ce verrouillage, une commande distincte d'évaluation vérifie le
    manifeste, génère les 20 000 observations réservées, archive leur empreinte et
    calcule en une campagne les métriques des quatre modèles figés.
-5. Publier les résultats, même défavorables. Ne pas changer le gagnant sur la base
+5. Publier les résultats, même défavorables. Ne changer aucune des deux sélections sur la base
    du test. Toute amélioration inspirée du test devient exploratoire et demanderait
    un autre test neuf et un nouveau protocole pour une confirmation ultérieure.
 
@@ -259,16 +289,20 @@ pas un fichier à livrer. En phase B, produire un manifeste actualisé qui calcu
 l'empreinte du présent protocole avant le premier entraînement.
 
 Les livrables futurs attendus sont des scores CV par configuration et par pli,
-leurs moyennes, dispersions et durées ; un manifeste de sélection ; les quatre
+leurs moyennes, dispersions et durées ; un manifeste identifiant séparément le
+gagnant global et le modèle destiné à SHAP ; les quatre
 représentants ajustés et leurs empreintes ; puis, après verrouillage, les métriques
 et figures du test final. **Aucun score, aucun gagnant et aucun gain RL attendu
 numériquement ne sont présumés.** Ces résultats ne sont pas produits en phase A.
 
-## 8. Décisions soumises à votre validation
+## 8. Décisions de cadrage et passage à la Phase B
 
 Les exigences reçues imposent les trois familles, la baseline globale, la log-loss,
 le test réservé et l'absence d'entraînement dans cette phase. Les choix suivants
-sont des propositions méthodologiques, pas des résultats acquis :
+sont des choix de cadrage, pas des résultats acquis. La clôture documentaire de
+la Phase A ne lance pas la Phase B ; les propositions de tailles, variante et
+budget encore signalées dans le JSON seront confirmées lors de son autorisation.
+Les règles de sélection ci-dessous ont été explicitement validées le 9 décembre :
 
 1. **Tailles et graines** : réutiliser les 100 000 observations déjà profilées
    comme développement et réserver 20 000 observations finales. Le budget de
@@ -279,15 +313,17 @@ sont des propositions méthodologiques, pas des résultats acquis :
 3. **Grilles et coût** : 5 configurations logistiques et 12 de boosting, soit
    95 ajustements CV et 4 réajustements finaux. Les tailles d'arbres et pénalités
    sont des choix raisonnables à coût borné ; leur optimalité n'est pas établie.
-4. **Règles de décision** : gagnant sur log-loss CV, baseline éligible, règle
-   déterministe de départage, évaluation unique des quatre représentants figés.
+4. **Règles de décision validées** : gagnant global sur log-loss CV, baseline
+   éligible ; modèle destiné à SHAP sélectionné parmi les trois familles classiques.
+   Départage par rapport à `L_min + 1e-12`, indépendant de l'ordre des candidats ;
+   évaluation unique des quatre représentants figés.
    La calibration utilise dix intervalles fixes comme diagnostic descriptif.
 5. **Réutilisation des artefacts** : faire préciser par les auteurs les conditions
    applicables aux données simulées, poids de modèles, tableaux et figures. Le
    fichier MIT du code ne suffit pas à affirmer explicitement qu'il couvre tous
    ces produits ; voir l'audit. Aucune licence n'est ajoutée ou changée ici.
 
-Après validation seulement, la première modification de phase B sera le module
+Après signal explicite de démarrage seulement, la première modification de phase B sera le module
 `src/supervised/benchmark.py` et ses contrôles de séparation. Ne pas commencer
 cette implémentation, le benchmark, les entraînements, SHAP, l'intégration web ou
 le rapport final dans la présente phase.

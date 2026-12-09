@@ -2,7 +2,7 @@
   "schema_version": 1,
   "protocol_id": "supervise-sabot-fini-v1",
   "phase": "A",
-  "status": "proposed_awaiting_user_validation_benchmark_not_executed",
+  "status": "phase_a_closed_benchmark_not_executed_awaiting_explicit_phase_b_start",
   "reference_commit": "4367b7346e265cc459e7231ddcb6dd24d22df5f9",
   "generator": "src.shoe.game.dealer_dataset",
   "classes": [
@@ -132,7 +132,15 @@
   },
   "selection": {
     "criterion": "minimum mean validation log_loss over the five shared folds",
+    "sequence": "Select one configuration per family first, then select the global winner and the SHAP model separately among those representatives, exclusively from CV scores before any final-test access.",
+    "benchmark_winner_candidates": ["baseline", "naive_bayes", "logistic", "boosting"],
+    "shap_model_candidates": ["naive_bayes", "logistic", "boosting"],
+    "baseline_winner_reporting": "If the baseline wins globally, retain that conclusion; do not present the classical model selected for SHAP as superior to the baseline.",
     "tie_absolute_tolerance": 1e-12,
+    "tie_reference": "minimum loss L_min over the entire candidate set of each selection",
+    "tie_eligibility": "L <= L_min + 1e-12",
+    "tie_rule_scope": ["configuration_within_family", "benchmark_winner", "shap_model"],
+    "tie_tolerance_meaning": "absolute numerical tolerance, not statistical equivalence",
     "family_tie_order": [
       "baseline",
       "naive_bayes",
@@ -140,7 +148,12 @@
       "boosting"
     ],
     "configuration_tie_order": "ascending numeric tuple: C for logistic; (max_iter,max_leaf_nodes,l2_regularization) for boosting",
-    "final_refits": "one per family on all development rows; winner fixed before any final test access"
+    "shap_family_tie_order": ["naive_bayes", "logistic", "boosting"],
+    "enumeration_order_independent": true,
+    "implementation_phase": "B",
+    "implementation_requirement": "Select explicitly from cv_results_ losses and parameters with refit=False; do not automatically use best_index_ or best_params_ as the protocol selection.",
+    "phase_b_test_requirement": "Permuting candidate enumeration must not change the selected configuration or either selected model.",
+    "final_refits": "one per family on all development rows; global winner and SHAP model fixed before any final test access"
   },
   "secondary_metrics": {
     "accuracy": "argmax with ties resolved in class order",
@@ -758,7 +771,7 @@
     "outputs": [
       "split manifest and hashes",
       "per-candidate per-fold CV log-loss, mean, standard deviation and runtime",
-      "frozen selection manifest identifying winner without test access",
+      "frozen selection manifest separately identifying the global benchmark winner and the classical model selected for SHAP, exclusively from CV scores without test access",
       "one fitted representative per family and artifact hashes",
       "single final-test evaluation with log-loss, accuracy, macro-F1, calibration curves and confusion matrices",
       "discussion of errors, dependence, simulation bias and generalization limits"
@@ -783,7 +796,9 @@
     "benchmark_executed": false,
     "new_simulation_after_complete_instructions": false,
     "historical_tracked_files_modified_at_delivery": false,
-    "next_action": "Await user validation; no automatic benchmark execution."
+    "phase_a_closed": true,
+    "selection_rules_validated_on": "2026-12-09",
+    "next_action": "Await explicit user signal to start Phase B; no automatic benchmark execution."
   },
   "licenses": {
     "code": {
@@ -822,11 +837,6 @@
       "id": "search_budget",
       "proposal": "5 logistic and 12 boosting configurations, 95 CV fits then 4 refits; one process/thread.",
       "basis": "Existing C grid and historical iteration range; leaf/penalty choices pragmatic, not experimentally optimal."
-    },
-    {
-      "id": "reporting_rules",
-      "proposal": "Log-loss winner including baseline, fixed deterministic tie order, single final evaluation of four frozen representatives.",
-      "basis": "Avoid test-based selection; operational choices must be agreed before training."
     },
     {
       "id": "artifact_reuse",
