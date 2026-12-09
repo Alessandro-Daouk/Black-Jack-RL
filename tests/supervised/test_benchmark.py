@@ -232,7 +232,7 @@ def test_incomplete_candidates_rejected(plan):
         b.select_models(representatives([1., 1., 1., 1.])[:3], plan)
 
 
-def test_toy_search_uses_identical_folds_and_records_scores_and_times(plan, small_data, monkeypatch, tmp_path):
+def test_toy_search_uses_identical_folds_and_records_scores_and_times(plan, small_data, monkeypatch):
     X, y = small_data
     # Réductions uniquement en mémoire pour le test technique, jamais dans le JSON.
     toy = deepcopy(plan)
@@ -251,31 +251,20 @@ def test_toy_search_uses_identical_folds_and_records_scores_and_times(plan, smal
         return real_search(estimator, grid, **kwargs)
 
     monkeypatch.setattr(b, "GridSearchCV", spy)
-    report = b.run_development_cv(X, y, toy, folds)
+    rows, elapsed = b._search_candidates(X, y, toy, folds)
     assert len(seen) == 4
-    assert len(report["candidates"]) == 6
-    assert report["development"]["n"] == 252
-    assert report["development"]["matches_phase_a"] is False
-    assert report["final_test_accessed"] is False
-    assert report["final_models_refitted"] is False
-    np.testing.assert_array_equal(report["splits"]["fold_ids"], b.validate_folds(X, y, folds, toy))
-    for row in report["candidates"]:
+    assert len(rows) == 6 and elapsed >= 0
+    assert "benchmark_winner" in b.select_models(rows, toy)
+    for row in rows:
+        assert "final_test_accessed" not in row and "provenance_verified" not in row
         assert len(row["fold_log_losses"]) == len(row["fold_train_log_losses"]) == 5
         assert row["mean_log_loss"] == pytest.approx(np.mean(row["fold_log_losses"]))
         assert row["std_log_loss"] == pytest.approx(np.std(row["fold_log_losses"]))
         assert row["mean_fit_time"] >= 0 and row["mean_score_time"] >= 0
-    baseline = next(r for r in report["candidates"] if r["family"] == "baseline")
+    baseline = next(r for r in rows if r["family"] == "baseline")
     for i, (train, validation) in enumerate(folds):
         prior = np.array([np.mean(y[train] == k) for k in CLASSES])
         assert baseline["fold_log_losses"][i] == pytest.approx(-np.log(prior[y[validation] - 17]).mean())
-    # Sortie technique temporaire uniquement ; aucun CSV ni modèle définitif.
-    output = tmp_path / "toy-results"
-    b.archive_development(report, output)
-    saved = json.loads((output / "benchmark.json").read_text(encoding="utf-8"))
-    assert saved == report
-    assert [p.name for p in output.iterdir()] == ["benchmark.json"]
-    with pytest.raises(FileExistsError):
-        b.archive_development(report, output)
     assert b.load_protocol() == plan, "Le protocole figé doit rester intact"
 
 
@@ -291,7 +280,7 @@ def test_convergence_warning_stops_selection(plan, small_data, monkeypatch):
 
     monkeypatch.setattr(b, "GridSearchCV", WarningSearch)
     with pytest.raises(ConvergenceWarning):
-        b.run_development_cv(X, y, plan, b.make_folds(X, y, plan))
+        b._search_candidates(X, y, plan, b.make_folds(X, y, plan))
 
 
 @pytest.mark.parametrize("bad_hash", [None, "data", "folds"])
@@ -314,6 +303,8 @@ def test_prepare_development_never_requests_reserved_test(plan, small_data, monk
         return X, y
 
     monkeypatch.setattr(b, "dealer_dataset", fake_generator)
+    # Substitution de la lecture de référence limitée au test, aucune option du benchmark.
+    monkeypatch.setattr(b, "load_protocol", lambda: deepcopy(toy))
     if bad_hash:
         with pytest.raises(ValueError, match="Empreinte"):
             b.prepare_development(toy)
@@ -349,3 +340,134 @@ def test_invalid_data_rejected_before_search(plan, small_data, monkeypatch):
     monkeypatch.setattr(b, "GridSearchCV", forbid)
     with pytest.raises(ValueError):
         b.run_development_cv(wrong, y, plan, folds)
+
+
+@pytest.mark.parametrize("rewrite_profile", [False, True])
+def test_public_benchmark_rejects_synthetic_data_even_with_forged_plan(
+        plan, small_data, monkeypatch, rewrite_profile):
+    X, y = small_data
+    folds = b.make_folds(X, y, plan)
+    if rewrite_profile:
+        plan["development"]["n"] = len(y)
+        profile = plan["data_audit"]["profile"]
+        profile["sha256_X_then_y_int64_le_C"] = b.array_digest(X, y)
+        profile["fold_ids_sha256_int64_le_C"] = b.array_digest(b.validate_folds(X, y, folds, plan))
+    monkeypatch.setattr(b, "_search_candidates", forbid)
+    monkeypatch.setattr(b, "GridSearchCV", forbid)
+    with pytest.raises(ValueError, match="Phase A"):
+        b.run_development_cv(X, y, plan, folds)
+    if rewrite_profile:
+        with pytest.raises(ValueError, match="Phase A"):
+            b.prepare_development(plan)
+
+
+@pytest.fixture
+def reference_stub(plan, small_data, monkeypatch):
+    """Remplacer l'I/O de référence dans le test seulement, sans désactiver les contrôles.
+
+    Aucun flag, argument ou chemin alternatif dans run_development_cv/archive_development.
+    Les vrais SHA256 des tableaux artificiels et des plis restent effectivement vérifiés.
+    """
+    X, y = small_data
+    reference = deepcopy(plan)
+    reference["development"]["n"] = len(y)
+    folds = b.make_folds(X, y, reference)
+    profile = reference["data_audit"]["profile"]
+    profile["sha256_X_then_y_int64_le_C"] = b.array_digest(X, y)
+    profile["fold_ids_sha256_int64_le_C"] = b.array_digest(b.validate_folds(X, y, folds, reference))
+    monkeypatch.setattr(b, "load_protocol", lambda: deepcopy(reference))
+    return reference, folds
+
+
+@pytest.mark.parametrize("defect", ["X", "y", "row_order", "folds", "plan"])
+def test_reference_mismatch_rejected_before_search(reference_stub, small_data, monkeypatch, defect):
+    reference, folds = reference_stub
+    plan = deepcopy(reference)
+    X, y = (a.copy() for a in small_data)
+    if defect == "X":
+        X[0, -1] += 1
+    elif defect == "y":
+        # Échanger deux labels différents en conservant toutes les classes dans chaque pli.
+        i, j = folds[0][1][:2]
+        j = next(k for k in folds[0][1] if y[k] != y[i])
+        y[i], y[j] = y[j], y[i]
+    elif defect == "row_order":
+        X, y = X[::-1], y[::-1]
+        folds = b.make_folds(X, y, plan)
+    elif defect == "folds":
+        folds = tuple(reversed(folds))
+    else:
+        plan["logistic"]["grid"]["C"][0] = .02
+    monkeypatch.setattr(b, "_search_candidates", forbid)
+    monkeypatch.setattr(b, "GridSearchCV", forbid)
+    with pytest.raises(ValueError, match="Phase A"):
+        b.run_development_cv(X, y, plan, folds)
+
+
+@pytest.fixture
+def verified_report(reference_stub, small_data, monkeypatch):
+    plan, folds = reference_stub
+    calls = []
+
+    def fake_search(X, y, plan, folds):
+        calls.append(True)
+        return representatives([1., 1.1, 1.2, 1.3]), 0.
+
+    # Le test de l'enveloppe publique ne lance aucun fit : le moteur est testé séparément.
+    monkeypatch.setattr(b, "_search_candidates", fake_search)
+    report = b.run_development_cv(*small_data, plan, folds)
+    assert calls == [True]
+    assert report["provenance_verified"] is True
+    assert report["development"]["matches_phase_a"] is True
+    assert report["final_test_accessed"] is False
+    assert report["final_models_refitted"] is False
+    return report
+
+
+def test_verified_report_archived_once(verified_report, tmp_path):
+    output = tmp_path / "reference-stub-results"
+    b.archive_development(verified_report, output)
+    assert json.loads((output / "benchmark.json").read_text(encoding="utf-8")) == verified_report
+    with pytest.raises(FileExistsError):
+        b.archive_development(verified_report, output)
+
+
+@pytest.mark.parametrize("defect", ["flag", "provenance", "missing_provenance", "n", "data_hash",
+                                   "fold_hash", "fold_ids", "fractional_ids", "protocol", "settings", "test"])
+def test_archive_rechecks_reference_before_creating_directory(verified_report, tmp_path, defect):
+    report = deepcopy(verified_report)
+    if defect == "flag":
+        report["development"]["matches_phase_a"] = False
+    elif defect == "provenance":
+        report["provenance_verified"] = False
+    elif defect == "missing_provenance":
+        del report["provenance_verified"]
+    elif defect == "n":
+        report["development"]["n"] -= 1
+    elif defect == "data_hash":
+        report["development"]["sha256_X_then_y_int64_le_C"] = "forged"
+    elif defect == "fold_hash":
+        report["splits"]["sha256_int64_le_C"] = "forged"
+    elif defect == "fold_ids":
+        report["splits"]["fold_ids"][0] = (report["splits"]["fold_ids"][0] + 1) % 5
+    elif defect == "fractional_ids":
+        report["splits"]["fold_ids"][0] += .1
+    elif defect == "protocol":
+        report["protocol_sha256_canonical_json"] = "forged"
+    elif defect == "settings":
+        report["splits"]["settings"]["random_state"] += 1
+    else:
+        report["final_test_accessed"] = True
+    output = tmp_path / "invalid-results"
+    with pytest.raises(ValueError, match="archivage refusé"):
+        b.archive_development(report, output)
+    assert not output.exists()
+
+
+def test_synthetic_report_cannot_be_archived_against_real_reference(verified_report, plan, monkeypatch, tmp_path):
+    # Rétablir la vraie référence : même les drapeaux True du rapport ne suffisent pas.
+    monkeypatch.setattr(b, "load_protocol", lambda: deepcopy(plan))
+    output = tmp_path / "not-scientific"
+    with pytest.raises(ValueError, match="archivage refusé"):
+        b.archive_development(verified_report, output)
+    assert not output.exists()

@@ -5,8 +5,8 @@ Exécuter ce module décrit seulement le plan : aucune simulation, aucun fit, au
 puis run_development_cv(X, y, plan, folds) prépare les mesures de développement.
 archive_development(report, output) peut ensuite les archiver dans un dossier neuf.
 Ces fonctions ne génèrent jamais le test réservé, ne réajustent pas de modèle final
-et ne chargent pas les agents RL. Les petites données des tests restent distinctes
-des résultats scientifiques : run_development_cv ne génère lui-même aucune donnée.
+et ne chargent pas les agents RL. Le point d'entrée scientifique refuse toute donnée
+ou tout plan différent de la référence de Phase A, avant tout entraînement.
 """
 import argparse
 import hashlib
@@ -128,6 +128,31 @@ def array_digest(*arrays):
     return digest.hexdigest()
 
 
+def _protocol_digest(plan):
+    return hashlib.sha256(json.dumps(
+        plan, sort_keys=True, ensure_ascii=False, allow_nan=False).encode("utf-8")).hexdigest()
+
+
+def _require_reference_plan(plan):
+    # La référence vient du fichier figé, jamais des empreintes fournies par l'appelant.
+    reference = load_protocol()
+    if plan != reference:
+        raise ValueError("Plan différent du protocole figé de Phase A.")
+    return reference
+
+
+def _verify_development(X, y, folds, plan):
+    reference = _require_reference_plan(plan)
+    fold_ids = validate_folds(X, y, folds, reference)
+    profile = reference["data_audit"]["profile"]
+    if (len(y) != reference["development"]["n"]
+            or array_digest(X, y) != profile["sha256_X_then_y_int64_le_C"]):
+        raise ValueError("Empreinte du développement différente de la Phase A.")
+    if array_digest(fold_ids) != profile["fold_ids_sha256_int64_le_C"]:
+        raise ValueError("Empreinte des plis différente de la Phase A.")
+    return fold_ids
+
+
 def validate_folds(X, y, folds, plan):
     """Chaque validation partitionne les lignes ; le train est son complément exact."""
     validate_inputs(X, y)
@@ -176,7 +201,7 @@ def prepare_development(plan):
     Aucun appel depuis le point d'entrée CLI. Ne génère jamais final_test.
     Les tests de cette fonction substituent un petit jeu synthétique au générateur.
     """
-    validate_protocol(plan)
+    _require_reference_plan(plan)
     profile = plan["data_audit"]["profile"]
     for name in ("src/shoe/game.py", "src/shoe/models.py", "uv.lock"):
         actual = hashlib.sha256((ROOT / name).read_bytes()).hexdigest()
@@ -184,11 +209,8 @@ def prepare_development(plan):
             raise ValueError(f"Source modifiée depuis la Phase A : {name}")
     settings = plan["development"]
     X, y = dealer_dataset(settings["n"], settings["seed"])
-    if len(y) != settings["n"] or array_digest(X, y) != profile["sha256_X_then_y_int64_le_C"]:
-        raise ValueError("Empreinte du développement différente de la Phase A.")
     folds = make_folds(X, y, plan)
-    if array_digest(validate_folds(X, y, folds, plan)) != profile["fold_ids_sha256_int64_le_C"]:
-        raise ValueError("Empreinte des plis différente de la Phase A.")
+    _verify_development(X, y, folds, plan)
     return X, y, folds
 
 
@@ -257,16 +279,13 @@ def _candidate_rows(family, results, n_splits):
     return rows
 
 
-def run_development_cv(X, y, plan, folds):
-    """CV sur les seules données fournies ; appel explicite, sans export ni refit final.
+def _search_candidates(X, y, plan, folds):
+    """Moteur technique privé : scores uniquement, aucune attestation de provenance.
 
-    Le même objet folds est passé aux quatre recherches (une seule configuration
-    pour baseline/NB). Les pertes train servent au diagnostic, jamais à la sélection.
-    std_log_loss est descriptif (ddof=0), pas un intervalle de confiance : les trains
-    des plis se recouvrent. Aucun artefact de modèle n'est créé ou conservé.
+    Les tests synthétiques appellent ce moteur sans produire de rapport scientifique.
     """
     validate_protocol(plan)
-    fold_ids = validate_folds(X, y, folds, plan)
+    validate_folds(X, y, folds, plan)
     estimators = make_estimators(plan)
     rows = []
     started = time.perf_counter()
@@ -279,27 +298,61 @@ def run_development_cv(X, y, plan, folds):
                                   error_score=plan["search"]["error_score"], return_train_score=True)
             search.fit(X, y)
             rows.extend(_candidate_rows(name, search.cv_results_, len(folds)))
+    return rows, time.perf_counter() - started
+
+
+def run_development_cv(X, y, plan, folds):
+    """CV exclusivement sur la référence vérifiée, sans export ni refit final.
+
+    Empreintes du développement et des plis contrôlées AVANT toute recherche.
+    Aucun mode permissif : les petites données techniques restent dans les tests.
+    final_test_accessed=False concerne cet appel et ses données vérifiées, pas
+    l'historique d'accès au test dans d'autres processus.
+    Les pertes train servent au diagnostic, jamais à la sélection ; std_log_loss
+    est descriptif (ddof=0), pas un intervalle de confiance (trains recouvrants).
+    """
+    fold_ids = _verify_development(X, y, folds, plan)
     dataset_hash = array_digest(X, y)
     folds_hash = array_digest(fold_ids)
-    profile = plan["data_audit"]["profile"]
+    rows, wall_seconds = _search_candidates(X, y, plan, folds)
     return {"schema_version": 1, "stage": "development_cv_only", "protocol_id": plan["protocol_id"],
-            "protocol_sha256_canonical_json": hashlib.sha256(json.dumps(
-                plan, sort_keys=True, ensure_ascii=False, allow_nan=False).encode("utf-8")).hexdigest(),
+            "protocol_sha256_canonical_json": _protocol_digest(plan),
             "versions": {"python": platform.python_version(), "numpy": np.__version__, "sklearn": sklearn.__version__},
             "development": {"n": len(y), "sha256_X_then_y_int64_le_C": dataset_hash,
-                            "matches_phase_a": len(y) == plan["development"]["n"]
-                            and dataset_hash == profile["sha256_X_then_y_int64_le_C"]
-                            and folds_hash == profile["fold_ids_sha256_int64_le_C"]},
+                            "matches_phase_a": True},
+            "provenance_verified": True,
             "splits": {"settings": plan["cv"], "fold_ids": fold_ids.tolist(),
                        "sha256_int64_le_C": folds_hash,
                        "sizes": [{"train": len(t), "validation": len(v)} for t, v in folds]},
             "candidates": rows, "selection": select_models(rows, plan),
-            "wall_seconds": time.perf_counter() - started,
+            "wall_seconds": wall_seconds,
             "final_test_accessed": False, "final_models_refitted": False}
 
 
 def archive_development(report, output):
     """Archivage explicite en B2 ; dossier neuf obligatoire, aucun modèle sauvegardé."""
+    reference = load_protocol()
+    profile = reference["data_audit"]["profile"]
+    try:
+        development, splits = report["development"], report["splits"]
+        fold_ids = np.asarray(splits["fold_ids"])
+        conforms = (
+            report["schema_version"] == 1 and report["stage"] == "development_cv_only"
+            and report["protocol_id"] == reference["protocol_id"]
+            and report["protocol_sha256_canonical_json"] == _protocol_digest(reference)
+            and report["provenance_verified"] is True
+            and report["final_test_accessed"] is False and report["final_models_refitted"] is False
+            and development["matches_phase_a"] is True
+            and development["n"] == reference["development"]["n"]
+            and development["sha256_X_then_y_int64_le_C"] == profile["sha256_X_then_y_int64_le_C"]
+            and splits["settings"] == reference["cv"]
+            and splits["sha256_int64_le_C"] == profile["fold_ids_sha256_int64_le_C"]
+            and fold_ids.shape == (development["n"],) and fold_ids.dtype.kind in "iu"
+            and array_digest(fold_ids) == profile["fold_ids_sha256_int64_le_C"])
+    except (KeyError, TypeError, ValueError):
+        conforms = False
+    if not conforms:
+        raise ValueError("Rapport non conforme à la référence de Phase A ; archivage refusé.")
     # Sérialiser avant mkdir : une valeur non finie ne doit pas laisser de sortie partielle.
     text = json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
     output = Path(output)
