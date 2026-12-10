@@ -1,7 +1,7 @@
 """Benchmark supervisé en sabot fini, piloté par le protocole figé de Phase A.
 
-Exécuter ce module décrit seulement le plan : aucune simulation, aucun fit, aucune
-écriture. Après autorisation B2, l'appel explicite à prepare_development(plan),
+Par défaut ce module décrit seulement le plan, sans simulation ni fit ni écriture.
+--execute --output DOSSIER lance explicitement B2. L'appel à prepare_development(plan),
 puis run_development_cv(X, y, plan, folds) prépare les mesures de développement.
 archive_development(report, output) peut ensuite les archiver dans un dossier neuf.
 Ces fonctions ne génèrent jamais le test réservé, ne réajustent pas de modèle final
@@ -10,10 +10,13 @@ ou tout plan différent de la référence de Phase A, avant tout entraînement.
 """
 import argparse
 import hashlib
+from importlib.metadata import version
 import json
 from pathlib import Path
 import platform
+import subprocess
 import time
+import tomllib
 import warnings
 
 import numpy as np
@@ -36,13 +39,24 @@ from .values import validate_probabilities
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_PROTOCOL = ROOT / "results/7_conformite_supervisee/protocole.json"
+# Ancre indépendante du JSON, approuvé au commit 4b50c45 (fins de ligne LF).
+REFERENCE_PROTOCOL_SHA256 = "ab08d1571e53226aee51bcfc7a6c0da03addde7c25bac9fed67edfe51312bc9f"
+SUPPORT_SHA256 = {
+    "src/supervised/constants.py": "ae5ac172011c57a8c00602a5b6e639029f2241fc845f1785bd1de86ab98f87a9",
+    "src/supervised/values.py": "9367673e0bcbf07a24b95c9bedde8cae8a9330ccfc26920c11acbad165907d20",
+    "pyproject.toml": "cec8de7e013563a80431b3d13e6d3750c9f435fc0b772ebc3f7c175fcd6d3d25",
+}
+RUNTIME_PACKAGES = ("numpy", "scikit-learn", "scipy", "joblib", "threadpoolctl")
 # Ordres sémantiques de départage, pas les valeurs des grilles (lues dans le JSON).
 PARAMETER_ORDER = {"baseline": (), "naive_bayes": (), "logistic": ("C",),
                    "boosting": ("max_iter", "max_leaf_nodes", "l2_regularization")}
 
 
 def load_protocol(path=DEFAULT_PROTOCOL):
-    plan = json.loads(Path(path).read_text(encoding="utf-8"))
+    raw = Path(path).read_bytes()
+    if hashlib.sha256(raw).hexdigest() != REFERENCE_PROTOCOL_SHA256:
+        raise ValueError("Empreinte du protocole différente de la référence indépendante de Phase A.")
+    plan = json.loads(raw.decode("utf-8"))
     validate_protocol(plan)
     return plan
 
@@ -141,6 +155,36 @@ def _require_reference_plan(plan):
     return reference
 
 
+def verify_sources(plan):
+    """Vérifier sources, verrou de dépendances et versions réellement installées."""
+    reference = _require_reference_plan(plan)
+    provenance = reference["data_audit"]["profile"]["provenance"]
+    expected = {name: provenance["sources_sha256"][name]
+                for name in ("src/shoe/game.py", "src/shoe/models.py", "uv.lock")}
+    expected.update(SUPPORT_SHA256)
+    for name, digest in expected.items():
+        if hashlib.sha256((ROOT / name).read_bytes()).hexdigest() != digest:
+            raise ValueError(f"Source modifiée depuis la référence : {name}")
+    locked = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))["package"]
+    versions = {name: version(name) for name in RUNTIME_PACKAGES}
+    for name, actual in versions.items():
+        candidates = {p["version"] for p in locked if p["name"] == name}
+        if candidates != {actual}:
+            raise ValueError(f"Version installée incompatible avec uv.lock : {name}={actual}")
+    if platform.python_version() != provenance["python"]:
+        raise ValueError("Version Python différente du profil de Phase A.")
+    return {"sources_sha256": expected, "dependencies": versions, "python": platform.python_version()}
+
+
+def _code_provenance():
+    def git(*args):
+        return subprocess.check_output(["git", *args], cwd=ROOT).decode("utf-8").strip()
+
+    return {"commit": git("rev-parse", "HEAD"),
+            "tracked_tree_clean": not bool(git("status", "--porcelain", "--untracked-files=no")),
+            "benchmark_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest()}
+
+
 def _verify_development(X, y, folds, plan):
     reference = _require_reference_plan(plan)
     fold_ids = validate_folds(X, y, folds, reference)
@@ -198,15 +242,10 @@ def make_folds(X, y, plan):
 def prepare_development(plan):
     """Génération EXPLICITE réservée à B2 ; vérifie les empreintes figées de Phase A.
 
-    Aucun appel depuis le point d'entrée CLI. Ne génère jamais final_test.
+    Appel CLI uniquement avec --execute. Ne génère jamais final_test.
     Les tests de cette fonction substituent un petit jeu synthétique au générateur.
     """
-    _require_reference_plan(plan)
-    profile = plan["data_audit"]["profile"]
-    for name in ("src/shoe/game.py", "src/shoe/models.py", "uv.lock"):
-        actual = hashlib.sha256((ROOT / name).read_bytes()).hexdigest()
-        if actual != profile["provenance"]["sources_sha256"][name]:
-            raise ValueError(f"Source modifiée depuis la Phase A : {name}")
+    verify_sources(plan)
     settings = plan["development"]
     X, y = dealer_dataset(settings["n"], settings["seed"])
     folds = make_folds(X, y, plan)
@@ -274,6 +313,8 @@ def _candidate_rows(family, results, n_splits):
         rows.append({"family": family, "params": {k.removeprefix("classifier__"): v for k, v in params.items()},
                      "fold_log_losses": losses, "mean_log_loss": float(np.mean(losses)),
                      "std_log_loss": float(np.std(losses, ddof=0)), "fold_train_log_losses": train_losses,
+                     "mean_train_log_loss": float(np.mean(train_losses)),
+                     "std_train_log_loss": float(np.std(train_losses, ddof=0)),
                      **{k: float(results[k][i]) for k in ("mean_fit_time", "std_fit_time",
                                                         "mean_score_time", "std_score_time")}})
     return rows
@@ -288,17 +329,38 @@ def _search_candidates(X, y, plan, folds):
     validate_folds(X, y, folds, plan)
     estimators = make_estimators(plan)
     rows = []
+    recorded_warnings = []
     started = time.perf_counter()
-    with threadpool_limits(limits=plan["execution_budget"]["threads_per_process"]), warnings.catch_warnings():
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
         warnings.simplefilter("error", ConvergenceWarning)
-        for name, estimator in estimators.items():
-            grid = {f"classifier__{k}": v for k, v in plan.get(name, {}).get("grid", {}).items()}
-            search = GridSearchCV(estimator, grid, cv=folds, scoring=negative_log_loss,
-                                  refit=plan["search"]["refit"], n_jobs=plan["search"]["n_jobs"],
-                                  error_score=plan["search"]["error_score"], return_train_score=True)
-            search.fit(X, y)
-            rows.extend(_candidate_rows(name, search.cv_results_, len(folds)))
-    return rows, time.perf_counter() - started
+        before = 0
+        with threadpool_limits(limits=plan["execution_budget"]["threads_per_process"]):
+            for name, estimator in estimators.items():
+                print(f"CV : {name}", flush=True)
+                grid = {f"classifier__{k}": v for k, v in plan.get(name, {}).get("grid", {}).items()}
+                search = GridSearchCV(estimator, grid, cv=folds, scoring=negative_log_loss,
+                                      refit=plan["search"]["refit"], n_jobs=plan["search"]["n_jobs"],
+                                      error_score=plan["search"]["error_score"], return_train_score=True)
+                search.fit(X, y)
+                rows.extend(_candidate_rows(name, search.cv_results_, len(folds)))
+                recorded_warnings.extend({"family": name, "category": w.category.__name__,
+                                          "message": str(w.message), "filename": w.filename,
+                                          "lineno": w.lineno} for w in caught[before:])
+                before = len(caught)
+    return rows, time.perf_counter() - started, recorded_warnings
+
+
+def grid_boundaries(selection, plan):
+    """Bords de grille des représentants ; diagnostic sans modifier la recherche."""
+    return {family: {key: ("lower" if value == min(plan[family]["grid"][key]) else "upper")
+                     for key, value in selection["configurations"][family]["params"].items()
+                     if value in (min(plan[family]["grid"][key]), max(plan[family]["grid"][key]))}
+            for family in ("logistic", "boosting")}
+
+
+def _report_digest(report):
+    return _protocol_digest({k: v for k, v in report.items() if k != "report_sha256"})
 
 
 def run_development_cv(X, y, plan, folds):
@@ -311,12 +373,19 @@ def run_development_cv(X, y, plan, folds):
     Les pertes train servent au diagnostic, jamais à la sélection ; std_log_loss
     est descriptif (ddof=0), pas un intervalle de confiance (trains recouvrants).
     """
+    provenance = verify_sources(plan)
     fold_ids = _verify_development(X, y, folds, plan)
+    code = _code_provenance()
+    if not code["tracked_tree_clean"]:
+        raise ValueError("Le code doit être commité avant la campagne scientifique.")
     dataset_hash = array_digest(X, y)
     folds_hash = array_digest(fold_ids)
-    rows, wall_seconds = _search_candidates(X, y, plan, folds)
-    return {"schema_version": 1, "stage": "development_cv_only", "protocol_id": plan["protocol_id"],
+    rows, wall_seconds, recorded_warnings = _search_candidates(X, y, plan, folds)
+    selection = select_models(rows, plan)
+    report = {"schema_version": 2, "stage": "development_cv_only", "protocol_id": plan["protocol_id"],
+            "protocol": plan, "protocol_file_sha256": REFERENCE_PROTOCOL_SHA256,
             "protocol_sha256_canonical_json": _protocol_digest(plan),
+            "runtime_provenance": provenance, "code": code,
             "versions": {"python": platform.python_version(), "numpy": np.__version__, "sklearn": sklearn.__version__},
             "development": {"n": len(y), "sha256_X_then_y_int64_le_C": dataset_hash,
                             "matches_phase_a": True},
@@ -324,20 +393,71 @@ def run_development_cv(X, y, plan, folds):
             "splits": {"settings": plan["cv"], "fold_ids": fold_ids.tolist(),
                        "sha256_int64_le_C": folds_hash,
                        "sizes": [{"train": len(t), "validation": len(v)} for t, v in folds]},
-            "candidates": rows, "selection": select_models(rows, plan),
+            "candidates": rows, "selection": selection,
+            "grid_boundaries": grid_boundaries(selection, plan),
+            "cv_fit_count": len(rows) * len(folds), "warnings": recorded_warnings,
             "wall_seconds": wall_seconds,
             "final_test_accessed": False, "final_models_refitted": False}
+    report["report_sha256"] = _report_digest(report)
+    return report
 
 
-def archive_development(report, output):
-    """Archivage explicite en B2 ; dossier neuf obligatoire, aucun modèle sauvegardé."""
+def _validate_candidates(report, plan):
+    expected = {(family, tuple(params[k] for k in PARAMETER_ORDER[family]))
+                for family in PARAMETER_ORDER
+                for params in ParameterGrid(plan.get(family, {}).get("grid", {}))}
+    seen = set()
+    rows = report["candidates"]
+    if len(rows) != len(expected):
+        raise ValueError("Configurations absentes ou supplémentaires.")
+    for row in rows:
+        family, params = row["family"], row["params"]
+        if family not in PARAMETER_ORDER or set(params) != set(PARAMETER_ORDER[family]):
+            raise ValueError("Paramètres de configuration incorrects.")
+        if any(type(v) not in (int, float) or not np.isfinite(v) for v in params.values()):
+            raise ValueError("Paramètres non numériques.")
+        key = family, tuple(params[k] for k in PARAMETER_ORDER[family])
+        if key not in expected or key in seen:
+            raise ValueError("Configuration hors grille ou dupliquée.")
+        seen.add(key)
+        for prefix, values in (("", row["fold_log_losses"]), ("train_", row["fold_train_log_losses"])):
+            if len(values) != plan["cv"]["n_splits"] or not all(_nonnegative(v) for v in values):
+                raise ValueError("Scores par pli incomplets ou invalides.")
+            for statistic, actual in (("mean", np.mean(values)), ("std", np.std(values, ddof=0))):
+                saved = row[f"{statistic}_{prefix}log_loss"]
+                if not _nonnegative(saved) or not np.isclose(saved, actual, rtol=0, atol=1e-12):
+                    raise ValueError("Statistiques incompatibles avec les scores par pli.")
+        if not all(_nonnegative(row[k]) for k in ("mean_fit_time", "std_fit_time", "mean_score_time", "std_score_time")):
+            raise ValueError("Durées invalides.")
+    if report["cv_fit_count"] != len(expected) * plan["cv"]["n_splits"]:
+        raise ValueError("Nombre d'ajustements incorrect.")
+    selection = select_models(rows, plan)
+    if report["selection"] != selection or report["grid_boundaries"] != grid_boundaries(selection, plan):
+        raise ValueError("Sélections ou bords de grille incohérents.")
+
+
+def _nonnegative(value):
+    return type(value) in (int, float) and np.isfinite(value) and value >= 0
+
+
+def validate_report(report):
+    """Vérifier le contenu ET son sceau SHA256, sans créer de fichier.
+
+    Le sceau détecte les altérations après production, même cohérentes entre elles.
+    Ce contrôle d'intégrité n'est pas une signature contre un auteur malveillant
+    capable de recalculer tous les SHA256 et de modifier le code de validation.
+    """
     reference = load_protocol()
     profile = reference["data_audit"]["profile"]
     try:
+        if report["report_sha256"] != _report_digest(report):
+            raise ValueError("Sceau du rapport incorrect.")
         development, splits = report["development"], report["splits"]
         fold_ids = np.asarray(splits["fold_ids"])
         conforms = (
-            report["schema_version"] == 1 and report["stage"] == "development_cv_only"
+            report["schema_version"] == 2 and report["stage"] == "development_cv_only"
+            and report["protocol"] == reference
+            and report["protocol_file_sha256"] == REFERENCE_PROTOCOL_SHA256
             and report["protocol_id"] == reference["protocol_id"]
             and report["protocol_sha256_canonical_json"] == _protocol_digest(reference)
             and report["provenance_verified"] is True
@@ -349,22 +469,73 @@ def archive_development(report, output):
             and splits["sha256_int64_le_C"] == profile["fold_ids_sha256_int64_le_C"]
             and fold_ids.shape == (development["n"],) and fold_ids.dtype.kind in "iu"
             and array_digest(fold_ids) == profile["fold_ids_sha256_int64_le_C"])
-    except (KeyError, TypeError, ValueError):
-        conforms = False
-    if not conforms:
-        raise ValueError("Rapport non conforme à la référence de Phase A ; archivage refusé.")
+        if not conforms:
+            raise ValueError("Provenance des données incorrecte.")
+        if report["runtime_provenance"] != verify_sources(reference):
+            raise ValueError("Provenance des sources ou dépendances incorrecte.")
+        runtime = report["runtime_provenance"]
+        if report["versions"] != {"python": runtime["python"], "numpy": runtime["dependencies"]["numpy"],
+                                   "sklearn": runtime["dependencies"]["scikit-learn"]}:
+            raise ValueError("Versions incohérentes.")
+        if (report["code"]["tracked_tree_clean"] is not True
+                or len(report["code"]["commit"]) != 40
+                or len(report["code"]["benchmark_sha256"]) != 64
+                or not _nonnegative(report["wall_seconds"])):
+            raise ValueError("Provenance du code ou durée incorrecte.")
+        sizes = [{"train": len(fold_ids) - int(np.sum(fold_ids == i)),
+                  "validation": int(np.sum(fold_ids == i))} for i in range(reference["cv"]["n_splits"])]
+        if splits["sizes"] != sizes:
+            raise ValueError("Tailles des plis incorrectes.")
+        if not isinstance(report["warnings"], list):
+            raise ValueError("Liste d'avertissements manquante.")
+        for warning in report["warnings"]:
+            if (not all(isinstance(warning[k], str) for k in ("family", "category", "message", "filename"))
+                    or not _nonnegative(warning["lineno"])):
+                raise ValueError("Avertissement invalide.")
+        _validate_candidates(report, reference)
+    except (KeyError, TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"Rapport non conforme ; archivage refusé : {exc}") from exc
+
+
+def archive_development(report, output):
+    """Archivage explicite en B2 ; dossier neuf obligatoire, aucun modèle sauvegardé."""
+    validate_report(report)
     # Sérialiser avant mkdir : une valeur non finie ne doit pas laisser de sortie partielle.
     text = json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
     output = Path(output)
     output.mkdir(parents=True, exist_ok=False)
-    (output / "benchmark.json").write_text(text, encoding="utf-8")
+    (output / "benchmark.json").write_bytes(text.encode("utf-8"))
+    digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    (output / "benchmark.sha256").write_text(digest + "  benchmark.json\n", encoding="utf-8")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--protocol", type=Path, default=DEFAULT_PROTOCOL)
+    parser.add_argument("--execute", action="store_true", help="Exécuter explicitement les 95 ajustements CV B2")
+    parser.add_argument("--output", type=Path, help="Nouveau dossier d'archivage, obligatoire avec --execute")
     args = parser.parse_args()
     plan = load_protocol(args.protocol)
+    if args.execute:
+        if args.output is None:
+            parser.error("--execute requiert --output")
+        if args.output.exists():
+            parser.error("Le dossier de sortie existe déjà ; aucun entraînement lancé")
+        if not _code_provenance()["tracked_tree_clean"]:
+            parser.error("Commiter le code avant l'exécution scientifique")
+        verify_sources(plan)
+        print("B2 : génération du développement uniquement", flush=True)
+        X, y, folds = prepare_development(plan)
+        report = run_development_cv(X, y, plan, folds)
+        archive_development(report, args.output)
+        saved = json.loads((args.output / "benchmark.json").read_text(encoding="utf-8"))
+        validate_report(saved)
+        print(json.dumps({"output": str(args.output), "cv_fit_count": report["cv_fit_count"],
+                          "selection": report["selection"], "grid_boundaries": report["grid_boundaries"]},
+                         ensure_ascii=False, indent=2))
+        return
+    if args.output is not None:
+        parser.error("--output requiert --execute")
     print(json.dumps({"mode": "description_only_no_execution", "protocol_id": plan["protocol_id"],
                       "development": plan["development"], "reserved_test": plan["final_test"],
                       "cv": plan["cv"], "budget": plan["execution_budget"],

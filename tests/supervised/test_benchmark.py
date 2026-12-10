@@ -1,6 +1,7 @@
 """Contrôles techniques B1 : données artificielles, jamais le générateur réel."""
 from copy import deepcopy
 from itertools import permutations
+import hashlib
 import json
 from types import SimpleNamespace
 import warnings
@@ -248,12 +249,17 @@ def test_toy_search_uses_identical_folds_and_records_scores_and_times(plan, smal
         assert kwargs["cv"] is folds
         assert kwargs["refit"] is False
         seen.append(kwargs["cv"])
+        warnings.warn("avertissement technique synthétique", UserWarning)
         return real_search(estimator, grid, **kwargs)
 
     monkeypatch.setattr(b, "GridSearchCV", spy)
-    rows, elapsed = b._search_candidates(X, y, toy, folds)
+    rows, elapsed, captured = b._search_candidates(X, y, toy, folds)
     assert len(seen) == 4
     assert len(rows) == 6 and elapsed >= 0
+    assert isinstance(captured, list)
+    synthetic_warnings = [w for w in captured if w["message"] == "avertissement technique synthétique"]
+    assert len(synthetic_warnings) == 4
+    assert {w["family"] for w in synthetic_warnings} == set(b.PARAMETER_ORDER)
     assert "benchmark_winner" in b.select_models(rows, toy)
     for row in rows:
         assert "final_test_accessed" not in row and "provenance_verified" not in row
@@ -304,7 +310,7 @@ def test_prepare_development_never_requests_reserved_test(plan, small_data, monk
 
     monkeypatch.setattr(b, "dealer_dataset", fake_generator)
     # Substitution de la lecture de référence limitée au test, aucune option du benchmark.
-    monkeypatch.setattr(b, "load_protocol", lambda: deepcopy(toy))
+    monkeypatch.setattr(b, "load_protocol", lambda *a, **k: deepcopy(toy))
     if bad_hash:
         with pytest.raises(ValueError, match="Empreinte"):
             b.prepare_development(toy)
@@ -375,7 +381,7 @@ def reference_stub(plan, small_data, monkeypatch):
     profile = reference["data_audit"]["profile"]
     profile["sha256_X_then_y_int64_le_C"] = b.array_digest(X, y)
     profile["fold_ids_sha256_int64_le_C"] = b.array_digest(b.validate_folds(X, y, folds, reference))
-    monkeypatch.setattr(b, "load_protocol", lambda: deepcopy(reference))
+    monkeypatch.setattr(b, "load_protocol", lambda *a, **k: deepcopy(reference))
     return reference, folds
 
 
@@ -411,10 +417,22 @@ def verified_report(reference_stub, small_data, monkeypatch):
 
     def fake_search(X, y, plan, folds):
         calls.append(True)
-        return representatives([1., 1.1, 1.2, 1.3]), 0.
+        rows = []
+        for family in b.PARAMETER_ORDER:
+            for params in ParameterGrid(plan.get(family, {}).get("grid", {})):
+                losses = [1. + i / 100 for i in range(5)]
+                train = [v - .1 for v in losses]
+                rows.append({"family": family, "params": params, "fold_log_losses": losses,
+                             "fold_train_log_losses": train, "mean_log_loss": float(np.mean(losses)),
+                             "std_log_loss": float(np.std(losses)), "mean_train_log_loss": float(np.mean(train)),
+                             "std_train_log_loss": float(np.std(train)), "mean_fit_time": .1, "std_fit_time": .01,
+                             "mean_score_time": .02, "std_score_time": .002})
+        return rows, 1., []
 
     # Le test de l'enveloppe publique ne lance aucun fit : le moteur est testé séparément.
     monkeypatch.setattr(b, "_search_candidates", fake_search)
+    monkeypatch.setattr(b, "_code_provenance", lambda: {"commit": "a" * 40, "benchmark_sha256": "b" * 64,
+                                                     "tracked_tree_clean": True})
     report = b.run_development_cv(*small_data, plan, folds)
     assert calls == [True]
     assert report["provenance_verified"] is True
@@ -428,6 +446,8 @@ def test_verified_report_archived_once(verified_report, tmp_path):
     output = tmp_path / "reference-stub-results"
     b.archive_development(verified_report, output)
     assert json.loads((output / "benchmark.json").read_text(encoding="utf-8")) == verified_report
+    assert (output / "benchmark.sha256").read_text(encoding="utf-8").split()[0] == hashlib.sha256(
+        (output / "benchmark.json").read_bytes()).hexdigest()
     with pytest.raises(FileExistsError):
         b.archive_development(verified_report, output)
 
@@ -471,3 +491,127 @@ def test_synthetic_report_cannot_be_archived_against_real_reference(verified_rep
     with pytest.raises(ValueError, match="archivage refusé"):
         b.archive_development(verified_report, output)
     assert not output.exists()
+
+
+@pytest.mark.parametrize("defect", ["missing", "duplicate", "extra", "params", "family", "short_validation",
+                                   "short_train", "score", "mean", "std", "train_mean", "negative", "nan",
+                                   "duration", "wall_time", "global_winner", "shap", "representative",
+                                   "boundaries", "fits", "sizes", "runtime", "versions", "protocol", "data", "folds"])
+def test_semantic_report_validation_even_with_recomputed_seal(verified_report, tmp_path, defect):
+    report = deepcopy(verified_report)
+    row = report["candidates"][0]
+    if defect == "missing":
+        report["candidates"].pop()
+    elif defect == "duplicate":
+        report["candidates"][-1] = deepcopy(row)
+    elif defect == "extra":
+        report["candidates"].append(deepcopy(row))
+    elif defect == "params":
+        next(r for r in report["candidates"] if r["family"] == "logistic")["params"]["C"] = 999
+    elif defect == "family":
+        row["family"] = "unknown"
+    elif defect == "short_validation":
+        row["fold_log_losses"].pop()
+    elif defect == "short_train":
+        row["fold_train_log_losses"].pop()
+    elif defect == "score":
+        row["fold_log_losses"][0] += .2
+    elif defect in ("mean", "std", "train_mean"):
+        row[{"mean": "mean_log_loss", "std": "std_log_loss", "train_mean": "mean_train_log_loss"}[defect]] += .2
+    elif defect in ("negative", "nan"):
+        row["fold_log_losses"][0] = -1 if defect == "negative" else float("nan")
+    elif defect == "duration":
+        row["mean_fit_time"] = -1
+    elif defect == "wall_time":
+        report["wall_seconds"] = -1
+    elif defect in ("global_winner", "shap"):
+        report["selection"]["benchmark_winner" if defect == "global_winner" else "shap_model"] = "boosting"
+    elif defect == "representative":
+        report["selection"]["configurations"]["logistic"]["params"]["C"] = 999
+    elif defect == "boundaries":
+        report["grid_boundaries"] = {}
+    elif defect == "fits":
+        report["cv_fit_count"] = 94
+    elif defect == "sizes":
+        report["splits"]["sizes"][0]["train"] -= 1
+    elif defect == "runtime":
+        report["runtime_provenance"]["dependencies"]["numpy"] = "0.0"
+    elif defect == "versions":
+        report["versions"]["numpy"] = "0.0"
+    elif defect == "protocol":
+        report["protocol_file_sha256"] = "0" * 64
+    elif defect == "data":
+        report["development"]["sha256_X_then_y_int64_le_C"] = "0" * 64
+    else:
+        report["splits"]["sha256_int64_le_C"] = "0" * 64
+    if defect != "nan":
+        report["report_sha256"] = b._report_digest(report)
+    output = tmp_path / "invalid"
+    with pytest.raises(ValueError, match="archivage refusé"):
+        b.archive_development(report, output)
+    assert not output.exists()
+
+
+def test_seal_detects_internally_consistent_modification(verified_report, tmp_path):
+    report = deepcopy(verified_report)
+    # Modifier une durée valide ne viole aucune règle de grille/statistique, mais rompt le sceau.
+    report["wall_seconds"] += 1
+    with pytest.raises(ValueError, match="Sceau"):
+        b.archive_development(report, tmp_path / "altered")
+    assert not (tmp_path / "altered").exists()
+
+
+def test_protocol_file_cannot_redefine_its_own_reference(plan, tmp_path):
+    plan["logistic"]["grid"]["C"][0] = .02
+    path = tmp_path / "protocol.json"
+    path.write_text(json.dumps(plan), encoding="utf-8")
+    with pytest.raises(ValueError, match="référence indépendante"):
+        b.load_protocol(path)
+
+
+@pytest.mark.parametrize("source", ["src/shoe/game.py", "src/shoe/models.py", "uv.lock",
+                                    "src/supervised/constants.py", "src/supervised/values.py", "pyproject.toml"])
+def test_changed_sources_fail_before_generation(plan, monkeypatch, tmp_path, source):
+    paths = ["src/shoe/game.py", "src/shoe/models.py", "uv.lock", *b.SUPPORT_SHA256]
+    for name in paths:
+        dest = tmp_path / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes((b.ROOT / name).read_bytes() + (b"\n# changed" if name == source else b""))
+    monkeypatch.setattr(b, "ROOT", tmp_path)
+    with pytest.raises(ValueError, match="Source modifiée"):
+        b.prepare_development(plan)
+
+
+def test_wrong_installed_dependency_fails_before_fit(plan, small_data, monkeypatch):
+    actual_version = b.version
+    monkeypatch.setattr(b, "version", lambda name: "0.0" if name == "scikit-learn" else actual_version(name))
+    monkeypatch.setattr(b, "_search_candidates", forbid)
+    with pytest.raises(ValueError, match="Version installée"):
+        b.run_development_cv(*small_data, plan, b.make_folds(*small_data, plan))
+
+
+def test_archived_selection_invariant_to_candidate_order(verified_report, reference_stub):
+    plan, _ = reference_stub
+    rows = verified_report["candidates"]
+    for order in (list(reversed(rows)), rows[7:] + rows[:7]):
+        assert b.select_models(order, plan) == verified_report["selection"]
+
+
+def test_cli_execute_is_explicit_and_never_requests_final_test(verified_report, reference_stub, monkeypatch, tmp_path):
+    plan, _ = reference_stub
+    calls = []
+    output = tmp_path / "cli"
+    monkeypatch.setattr("sys.argv", ["benchmark", "--execute", "--output", str(output)])
+    monkeypatch.setattr(b, "prepare_development", lambda p: (calls.append(p["development"]) or (None, None, None)))
+    monkeypatch.setattr(b, "run_development_cv", lambda *a: verified_report)
+    b.main()
+    assert calls == [plan["development"]]
+    b.validate_report(json.loads((output / "benchmark.json").read_text(encoding="utf-8")))
+
+
+@pytest.mark.parametrize("arguments", [["--execute"], ["--output", "unused"], ["--execute", "--output", "."]])
+def test_cli_invalid_execution_arguments_do_not_generate(arguments, monkeypatch):
+    monkeypatch.setattr("sys.argv", ["benchmark", *arguments])
+    monkeypatch.setattr(b, "prepare_development", forbid)
+    with pytest.raises(SystemExit):
+        b.main()
