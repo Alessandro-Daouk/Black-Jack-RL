@@ -1,0 +1,18 @@
+{
+  "status": "completed",
+  "completed_families": [
+    "baseline",
+    "naive_bayes",
+    "logistic",
+    "boosting"
+  ],
+  "code": {
+    "commit": "36ed5cdf7b07e2cf79feda1c16a0fb8fda241879",
+    "tracked_tree_clean": true,
+    "sources_sha256": {
+      "src/supervised/final_fit.py": "c04bcd22dc21b91706f304b301e85929a617915467cf0b4af050ad40404e5a3c",
+      "src/supervised/benchmark.py": "6d775fefec097433b1208240bc3cb94f9bbf7572ea9d749e64fbeba29395dbaf"
+    }
+  },
+  "selection_sha256": "cba2ec73d972606440a89ff0ebac7e30e516699179be8f601320f741b26fef82"
+}

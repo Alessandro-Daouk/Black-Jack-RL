@@ -126,3 +126,44 @@ Les hypothèses du simulateur et les bords de grille du boosting restent des lim
 L'évaluation du test exige une autorisation distincte après gel des artefacts.
 Les conditions de réutilisation des données et modèles restent à clarifier par
 les auteurs ; aucune licence ne leur est automatiquement attribuée.
+
+## Campagne réalisée le 11 décembre 2026
+
+Le commit de production est `36ed5cdf7b07e2cf79feda1c16a0fb8fda241879`, validé
+avant ajustement par la [CI Ubuntu/Windows](https://github.com/Alessandro-Daouk/Black-Jack-RL/actions/runs/48745246406)
+(269 tests réussis, un test d'artefacts explicitement ignoré avant leur création).
+Une seule campagne a ensuite réalisé les quatre ajustements sur les 100 000
+lignes, sans échec ni reprise. Les durées de fit mesurées, hors sauvegarde et
+rechargement, sont :
+
+- Baseline prior : **0,008775 s** ; SHA256
+  `19a1f48fc1a4428483b8b9bd138828bddbbb9b0e5d70552899a9fc2eb9565c3b`.
+- CategoricalNB alpha=1 : **0,054501 s** ; SHA256
+  `b05935ac43dfc163b98f79b55e603391e3c0c6cc3abc49a634025f505bd0a3c8`.
+- Logistique C=10 : **51,021206 s** ; SHA256
+  `b0a9ead784e0df01fd3c15a0b7e3302329c59101ec2a9043ef64a8337f687030`.
+- Boosting (60 itérations, 15 feuilles, l2=1) : **2,326295 s** ; SHA256
+  `d61f1d69dfbb8e874db920c58f93b520ceda41f94e4adba661fba4c08d9c443b`.
+
+Pour chaque pipeline, les prédictions de classes sont identiques avant/après
+rechargement et la différence absolue maximale des probabilités est **0,0** sur
+les 512 observations de contrôle. Les classes, paramètres, transformations,
+domaines et empreintes ont passé les vérifications. Aucune métrique de performance
+indépendante n'a été calculée : les choix et scores de référence restent ceux de B2.
+
+Le manifeste est [selection.json](../results/7_conformite_supervisee/b3_gel/selection.json),
+de SHA256 `cba2ec73d972606440a89ff0ebac7e30e516699179be8f601320f741b26fef82`.
+Le [rapport B3](../results/7_conformite_supervisee/b3_gel/rapport.md) précise la
+provenance et les contrôles ; le journal `execution.json` porte l'état `completed`.
+Le test des artefacts publiés devient actif dès le commit de ces fichiers ; sa
+vérification nécessite leur identité avec Git et ne lance aucun fit.
+
+Un avertissement d'encodage de `threadpoolctl.py:1168`, lors de l'inspection de
+`/proc/self/maps`, est archivé dans le manifeste. La même bibliothèque émet cet
+avertissement pendant certaines vérifications de rechargement. Aucun avertissement
+de convergence n'a été émis. Ces messages tiers ne modifient pas les sélections.
+
+L'environnement archivé est Python 3.12.7, NumPy 2.5.4, scikit-learn 1.9.1,
+SciPy 1.18.1, joblib 1.6.0 et threadpoolctl 3.7.0. Les quatre modèles et le
+manifeste sont livrés dans le deuxième commit B3 ; aucun test final n'a été
+généré, consulté, empreinté ou évalué. SHAP et RL restent inexécutés dans B3.

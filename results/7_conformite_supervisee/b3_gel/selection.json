@@ -1,0 +1,491 @@
+{
+  "schema_version": 1,
+  "stage": "b3_final_fit",
+  "protocol_id": "supervise-sabot-fini-v1",
+  "protocol_sha256": "ab08d1571e53226aee51bcfc7a6c0da03addde7c25bac9fed67edfe51312bc9f",
+  "b2_file_sha256": "79557dc29657926fa1992b539a1cd824d0b4e601a352a14b371994ba5802b4fb",
+  "b2_report_sha256": "a0677e7cc0467dee0aed11af8e69c304b579ab115f2ece6d7c188a74407ca1a0",
+  "b2_code_commit": "60bdbd39fc3ec2ded787b791056ef788627894f4",
+  "b3_code": {
+    "commit": "36ed5cdf7b07e2cf79feda1c16a0fb8fda241879",
+    "tracked_tree_clean": true,
+    "sources_sha256": {
+      "src/supervised/final_fit.py": "c04bcd22dc21b91706f304b301e85929a617915467cf0b4af050ad40404e5a3c",
+      "src/supervised/benchmark.py": "6d775fefec097433b1208240bc3cb94f9bbf7572ea9d749e64fbeba29395dbaf"
+    }
+  },
+  "development": {
+    "n": 100000,
+    "seed": 2026120701,
+    "sha256": "f085e66b8fd2a623229ed0f2809e74e8b9f42f43eb2d6a5734e266d467c803f6",
+    "input_columns": 11
+  },
+  "runtime_provenance": {
+    "sources_sha256": {
+      "src/shoe/game.py": "afa710444c0a117fee4461b4904f63b2cd2f10dff728fcbcafa6432d7aa94e0a",
+      "src/shoe/models.py": "b191578d5bc99c94ebf32c03b760f10abd9125ee3ae36655c6bcb32daebebde1",
+      "uv.lock": "6d6523b58590371aafefb086dc692711e8e810c027759bf9274b549f154f0653",
+      "src/supervised/constants.py": "ae5ac172011c57a8c00602a5b6e639029f2241fc845f1785bd1de86ab98f87a9",
+      "src/supervised/values.py": "9367673e0bcbf07a24b95c9bedde8cae8a9330ccfc26920c11acbad165907d20",
+      "pyproject.toml": "cec8de7e013563a80431b3d13e6d3750c9f435fc0b772ebc3f7c175fcd6d3d25"
+    },
+    "dependencies": {
+      "numpy": "2.5.4",
+      "scikit-learn": "1.9.1",
+      "scipy": "1.18.1",
+      "joblib": "1.6.0",
+      "threadpoolctl": "3.7.0"
+    },
+    "python": "3.12.7"
+  },
+  "selection": {
+    "configurations": {
+      "baseline": {
+        "family": "baseline",
+        "params": {},
+        "fold_log_losses": [
+          1.744494016561209,
+          1.744494016561209,
+          1.7444883108895866,
+          1.7445269421301934,
+          1.74449075251215
+        ],
+        "mean_log_loss": 1.7444988077308694,
+        "std_log_loss": 1.4230427008961242e-05,
+        "fold_train_log_losses": [
+          1.7445000005944167,
+          1.7445000005944167,
+          1.7445014279207207,
+          1.7444917695421365,
+          1.7445008171663117
+        ],
+        "mean_train_log_loss": 1.7444988031636004,
+        "std_train_log_loss": 3.5576697114546307e-06,
+        "mean_fit_time": 0.007273530960083008,
+        "std_fit_time": 0.0004260839949106,
+        "mean_score_time": 0.00542140007019043,
+        "std_score_time": 0.00018197189304802817
+      },
+      "naive_bayes": {
+        "family": "naive_bayes",
+        "params": {},
+        "fold_log_losses": [
+          1.6526077613386745,
+          1.6532552010561208,
+          1.6535174857558195,
+          1.6550097796810077,
+          1.6563468540787516
+        ],
+        "mean_log_loss": 1.6541474163820749,
+        "std_log_loss": 0.0013523753232989033,
+        "fold_train_log_losses": [
+          1.6502554443224224,
+          1.6507551465725738,
+          1.6504085851507764,
+          1.6507723265861478,
+          1.6499513948251354
+        ],
+        "mean_train_log_loss": 1.6504285794914115,
+        "std_train_log_loss": 0.00031076965417036904,
+        "mean_fit_time": 0.03527846336364746,
+        "std_fit_time": 0.0002652423826440912,
+        "mean_score_time": 0.009971809387207032,
+        "std_score_time": 0.00015788303691622853
+      },
+      "logistic": {
+        "family": "logistic",
+        "params": {
+          "C": 10.0
+        },
+        "fold_log_losses": [
+          1.6342081839291722,
+          1.6352026710404994,
+          1.6344095150679103,
+          1.6352801317393295,
+          1.6384216456532417
+        ],
+        "mean_log_loss": 1.6355044294860306,
+        "std_log_loss": 0.0015185919749257826,
+        "fold_train_log_losses": [
+          1.6295436315630387,
+          1.6292837527476256,
+          1.6294781735816168,
+          1.6293496387070248,
+          1.6285205657657604
+        ],
+        "mean_train_log_loss": 1.6292351524730129,
+        "std_train_log_loss": 0.00036886904312040625,
+        "mean_fit_time": 28.280712795257568,
+        "std_fit_time": 2.165031064975633,
+        "mean_score_time": 0.012421703338623047,
+        "std_score_time": 7.223675341799716e-05
+      },
+      "boosting": {
+        "family": "boosting",
+        "params": {
+          "l2_regularization": 1.0,
+          "max_iter": 60,
+          "max_leaf_nodes": 15
+        },
+        "fold_log_losses": [
+          1.639882268104794,
+          1.6404777897699423,
+          1.640429461300229,
+          1.6415722380713855,
+          1.6426191541359596
+        ],
+        "mean_log_loss": 1.6409961822764623,
+        "std_log_loss": 0.0009794474128963886,
+        "fold_train_log_losses": [
+          1.6208779126716868,
+          1.620733082274899,
+          1.6205581383508427,
+          1.6207189377087035,
+          1.6200273055678076
+        ],
+        "mean_train_log_loss": 1.6205830753147878,
+        "std_train_log_loss": 0.0002957673440441775,
+        "mean_fit_time": 1.4462328910827638,
+        "std_fit_time": 0.013016866888600948,
+        "mean_score_time": 0.21765198707580566,
+        "std_score_time": 0.00154277667887673
+      }
+    },
+    "benchmark_winner": "logistic",
+    "shap_model": "logistic",
+    "baseline_won": false,
+    "reporting_rule": "If the baseline wins globally, retain that conclusion; do not present the classical model selected for SHAP as superior to the baseline.",
+    "selection_source": "development_cv_only"
+  },
+  "classes": [
+    17,
+    18,
+    19,
+    20,
+    21,
+    22
+  ],
+  "grid_boundaries": {
+    "logistic": {},
+    "boosting": {
+      "l2_regularization": "upper",
+      "max_leaf_nodes": "lower"
+    }
+  },
+  "artifacts": {
+    "baseline": {
+      "family": "baseline",
+      "estimator": "DummyClassifier",
+      "configuration": {},
+      "fixed_params": {
+        "strategy": "prior"
+      },
+      "estimator_params": {
+        "constant": null,
+        "random_state": null,
+        "strategy": "prior"
+      },
+      "transform": "src.supervised.benchmark.validate_inputs",
+      "cv_reference": {
+        "family": "baseline",
+        "params": {},
+        "fold_log_losses": [
+          1.744494016561209,
+          1.744494016561209,
+          1.7444883108895866,
+          1.7445269421301934,
+          1.74449075251215
+        ],
+        "mean_log_loss": 1.7444988077308694,
+        "std_log_loss": 1.4230427008961242e-05,
+        "fold_train_log_losses": [
+          1.7445000005944167,
+          1.7445000005944167,
+          1.7445014279207207,
+          1.7444917695421365,
+          1.7445008171663117
+        ],
+        "mean_train_log_loss": 1.7444988031636004,
+        "std_train_log_loss": 3.5576697114546307e-06,
+        "mean_fit_time": 0.007273530960083008,
+        "std_fit_time": 0.0004260839949106,
+        "mean_score_time": 0.00542140007019043,
+        "std_score_time": 0.00018197189304802817
+      },
+      "name": "baseline.joblib",
+      "path": "models/supervised/b3_final/baseline.joblib",
+      "sha256": "19a1f48fc1a4428483b8b9bd138828bddbbb9b0e5d70552899a9fc2eb9565c3b",
+      "saved": true,
+      "reload_verified": true,
+      "fit_count": 1,
+      "training_samples": 100000,
+      "fit_seconds": 0.008774615000220365,
+      "max_abs_reload_difference": 0.0
+    },
+    "naive_bayes": {
+      "family": "naive_bayes",
+      "estimator": "CategoricalNB",
+      "configuration": {},
+      "fixed_params": {
+        "alpha": 1.0,
+        "force_alpha": true,
+        "fit_prior": true,
+        "class_prior": null,
+        "min_categories": [
+          10,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          17
+        ]
+      },
+      "estimator_params": {
+        "alpha": 1.0,
+        "class_prior": null,
+        "fit_prior": true,
+        "force_alpha": true,
+        "min_categories": [
+          10,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          17
+        ]
+      },
+      "transform": "src.supervised.benchmark.categorical_inputs",
+      "cv_reference": {
+        "family": "naive_bayes",
+        "params": {},
+        "fold_log_losses": [
+          1.6526077613386745,
+          1.6532552010561208,
+          1.6535174857558195,
+          1.6550097796810077,
+          1.6563468540787516
+        ],
+        "mean_log_loss": 1.6541474163820749,
+        "std_log_loss": 0.0013523753232989033,
+        "fold_train_log_losses": [
+          1.6502554443224224,
+          1.6507551465725738,
+          1.6504085851507764,
+          1.6507723265861478,
+          1.6499513948251354
+        ],
+        "mean_train_log_loss": 1.6504285794914115,
+        "std_train_log_loss": 0.00031076965417036904,
+        "mean_fit_time": 0.03527846336364746,
+        "std_fit_time": 0.0002652423826440912,
+        "mean_score_time": 0.009971809387207032,
+        "std_score_time": 0.00015788303691622853
+      },
+      "name": "categorical_nb.joblib",
+      "path": "models/supervised/b3_final/categorical_nb.joblib",
+      "sha256": "b05935ac43dfc163b98f79b55e603391e3c0c6cc3abc49a634025f505bd0a3c8",
+      "saved": true,
+      "reload_verified": true,
+      "fit_count": 1,
+      "training_samples": 100000,
+      "fit_seconds": 0.05450058199994601,
+      "max_abs_reload_difference": 0.0
+    },
+    "logistic": {
+      "family": "logistic",
+      "estimator": "LogisticRegression",
+      "configuration": {
+        "C": 10.0
+      },
+      "fixed_params": {
+        "solver": "lbfgs",
+        "max_iter": 5000,
+        "tol": 1e-08,
+        "fit_intercept": true,
+        "class_weight": null
+      },
+      "estimator_params": {
+        "C": 10.0,
+        "class_weight": null,
+        "dual": false,
+        "fit_intercept": true,
+        "intercept_scaling": 1,
+        "l1_ratio": 0.0,
+        "max_iter": 5000,
+        "n_jobs": null,
+        "penalty": "deprecated",
+        "random_state": null,
+        "solver": "lbfgs",
+        "tol": 1e-08,
+        "verbose": 0,
+        "warm_start": false
+      },
+      "transform": "src.shoe.models.features",
+      "cv_reference": {
+        "family": "logistic",
+        "params": {
+          "C": 10.0
+        },
+        "fold_log_losses": [
+          1.6342081839291722,
+          1.6352026710404994,
+          1.6344095150679103,
+          1.6352801317393295,
+          1.6384216456532417
+        ],
+        "mean_log_loss": 1.6355044294860306,
+        "std_log_loss": 0.0015185919749257826,
+        "fold_train_log_losses": [
+          1.6295436315630387,
+          1.6292837527476256,
+          1.6294781735816168,
+          1.6293496387070248,
+          1.6285205657657604
+        ],
+        "mean_train_log_loss": 1.6292351524730129,
+        "std_train_log_loss": 0.00036886904312040625,
+        "mean_fit_time": 28.280712795257568,
+        "std_fit_time": 2.165031064975633,
+        "mean_score_time": 0.012421703338623047,
+        "std_score_time": 7.223675341799716e-05
+      },
+      "name": "logistic.joblib",
+      "path": "models/supervised/b3_final/logistic.joblib",
+      "sha256": "b0a9ead784e0df01fd3c15a0b7e3302329c59101ec2a9043ef64a8337f687030",
+      "saved": true,
+      "reload_verified": true,
+      "fit_count": 1,
+      "training_samples": 100000,
+      "fit_seconds": 51.021205668999755,
+      "max_abs_reload_difference": 0.0
+    },
+    "boosting": {
+      "family": "boosting",
+      "estimator": "HistGradientBoostingClassifier",
+      "configuration": {
+        "l2_regularization": 1.0,
+        "max_iter": 60,
+        "max_leaf_nodes": 15
+      },
+      "fixed_params": {
+        "loss": "log_loss",
+        "learning_rate": 0.05,
+        "categorical_features": [
+          0
+        ],
+        "early_stopping": false,
+        "min_samples_leaf": 20,
+        "max_bins": 255,
+        "max_depth": null,
+        "class_weight": null,
+        "random_state": 2026120704
+      },
+      "estimator_params": {
+        "categorical_features": [
+          0
+        ],
+        "class_weight": null,
+        "early_stopping": false,
+        "interaction_cst": null,
+        "l2_regularization": 1.0,
+        "learning_rate": 0.05,
+        "loss": "log_loss",
+        "max_bins": 255,
+        "max_depth": null,
+        "max_features": 1.0,
+        "max_iter": 60,
+        "max_leaf_nodes": 15,
+        "min_samples_leaf": 20,
+        "monotonic_cst": null,
+        "n_iter_no_change": 10,
+        "random_state": 2026120704,
+        "scoring": "loss",
+        "tol": 1e-07,
+        "validation_fraction": 0.1,
+        "verbose": 0,
+        "warm_start": false
+      },
+      "transform": "src.shoe.models.Boosting._x",
+      "cv_reference": {
+        "family": "boosting",
+        "params": {
+          "l2_regularization": 1.0,
+          "max_iter": 60,
+          "max_leaf_nodes": 15
+        },
+        "fold_log_losses": [
+          1.639882268104794,
+          1.6404777897699423,
+          1.640429461300229,
+          1.6415722380713855,
+          1.6426191541359596
+        ],
+        "mean_log_loss": 1.6409961822764623,
+        "std_log_loss": 0.0009794474128963886,
+        "fold_train_log_losses": [
+          1.6208779126716868,
+          1.620733082274899,
+          1.6205581383508427,
+          1.6207189377087035,
+          1.6200273055678076
+        ],
+        "mean_train_log_loss": 1.6205830753147878,
+        "std_train_log_loss": 0.0002957673440441775,
+        "mean_fit_time": 1.4462328910827638,
+        "std_fit_time": 0.013016866888600948,
+        "mean_score_time": 0.21765198707580566,
+        "std_score_time": 0.00154277667887673
+      },
+      "name": "boosting.joblib",
+      "path": "models/supervised/b3_final/boosting.joblib",
+      "sha256": "d61f1d69dfbb8e874db920c58f93b520ceda41f94e4adba661fba4c08d9c443b",
+      "saved": true,
+      "reload_verified": true,
+      "fit_count": 1,
+      "training_samples": 100000,
+      "fit_seconds": 2.3262946380000358,
+      "max_abs_reload_difference": 0.0
+    }
+  },
+  "verification": {
+    "path": "results/7_conformite_supervisee/b3_gel/verification_developpement.npz",
+    "sha256": "c1e9da3d3acfc5ce653a894af754e528ff712521356d26f26a08f80afd9cb7d3",
+    "n": 512,
+    "indices_rule": "linspace(0,n-1,min(512,n),dtype=int64)",
+    "X_sha256_int64_le_C": "ee0d132c3947ce6f37b26c35be409e7c98f31018b6a542fec2d5fa5d3ee74683",
+    "source": "development_only",
+    "atol": 1e-12,
+    "rtol": 0
+  },
+  "warnings": [
+    {
+      "family": "baseline",
+      "category": "EncodingWarning",
+      "message": "'encoding' argument not specified",
+      "filename": "/tmp/blackjack-b3/.venv/lib/python3.12/site-packages/threadpoolctl.py",
+      "lineno": 1168
+    }
+  ],
+  "campaign": {
+    "development_fitted": true,
+    "artifacts_verified": true,
+    "selection_frozen": true,
+    "final_test_generated": false,
+    "final_test_accessed": false,
+    "final_test_evaluated": false,
+    "shap_executed": false,
+    "rl_retrained": false
+  },
+  "final_fit_count": 4,
+  "final_test_status": "reserved_requires_separate_authorization"
+}
