@@ -118,3 +118,62 @@ les auteurs.
 
 Code et tests techniques préparés ; aucune génération du test final à ce stade.
 Le second commit contiendra les résultats réellement mesurés et leur manifeste.
+
+## Résultats de l'exécution autorisée du 11 décembre 2026
+
+La campagne unique a été produite par le commit
+`a25e8e5ac6068f393bad98266a2bd10aca6c39dd`, après validation de la
+[CI d'implémentation](https://github.com/Alessandro-Daouk/Black-Jack-RL/actions/runs/48814358068)
+sur Ubuntu et Windows : 300 tests réussis, un test d'archive volontairement ignoré
+avant production des résultats. Ruff, installation verrouillée et démonstrations
+ont également réussi. Ce test d'archive devient actif dans le commit des résultats.
+
+Source de toutes les mesures ci-dessous :
+`results/7_conformite_supervisee/b4_test_final/evaluation.json`, sur les **20 000
+observations** de graine **2026120702**. La génération a pris 0,139 s, l'oracle exact
+sur toutes les lignes 20,900 s et les prédictions des quatre modèles 0,520 s
+(durées locales, hors figures et vérifications). Aucun ajustement n'a eu lieu.
+
+Les log-loss observées sont 1,7445420093 (baseline), 1,6498168070 (CategoricalNB),
+1,6305918334 (logistique) et 1,6359927650 (boosting). Les trois modèles classiques
+font mieux que la baseline sur cet échantillon. La logistique reste le choix
+défini par B2 ; le test ne sert pas à effectuer une nouvelle sélection.
+
+Sa log-loss est inférieure de 0,0049125961 à la moyenne CV de B2. Les écarts
+test−CV des autres familles sont +0,0000432016 (baseline), -0,0043306094
+(CategoricalNB) et -0,0050034173 (boosting). Ces observations ne montrent pas de
+dégradation sur ce test du même simulateur ; elles ne prouvent ni l'absence
+d'overfitting ni une amélioration statistiquement significative.
+
+La logistique présente aussi l'écart moyen à l'oracle le plus faible des quatre
+modèles : KL=0,0045607127, contre 0,0093378876 pour le boosting, 0,0220676229 pour
+CategoricalNB et 0,1146430798 pour la baseline. Son erreur STAND moyenne est
+0,0217344454, mais son maximum atteint **0,3779657167** : une bonne moyenne
+n'exclut donc pas des erreurs locales importantes. Les six courbes de calibration
+sont descriptives ; les points extrêmes peuvent correspondre à très peu de lignes.
+
+Le boosting obtient une accuracy légèrement supérieure (0,36880 contre 0,36715
+pour la logistique), sans être meilleur sur la log-loss. Ce n'est pas une
+contradiction : l'accuracy évalue seulement la classe argmax ; la log-loss et KL
+évaluent les probabilités complètes, qui alimentent le calcul de STAND.
+
+Le test contient 19 445 états X distincts, sans ligne invalide. Les effectifs des
+classes 17,18,19,20,21,22 sont respectivement 2854,2795,2781,3495,2413,5662.
+Les 555 répétitions excédentaires de X sont conservées conformément au protocole.
+
+Empreinte logique X puis y :
+`024a20f9507fff308f229d8dbe64f32d9f75b4a2f009d47e9c8882474a5c83e1`.
+Empreinte du manifeste `evaluation.json` :
+`ad5635e1a48eede1ed8fca0355b4b1529b15d246b90e61872768ad0a1cb31dd2`.
+Les empreintes des six fichiers archivés, ainsi que celles des quatre modèles
+B3 inchangés, sont enregistrées dans ce manifeste. Le rapport détaillé et les
+deux figures ont été contrôlés ; les métriques ont été vérifiées à partir des
+sorties archivées, sans seconde inférence sur le test.
+
+Deux avertissements d'encodage tiers (`threadpoolctl`, `matplotlib`) sont archivés.
+Le même avertissement `threadpoolctl` apparaît aussi lors des vérifications B3.
+Aucune erreur, interruption ou reprise de la campagne scientifique.
+
+**État final : test consommé, quatre modèles inchangés, aucune nouvelle sélection,
+aucun SHAP et aucun réentraînement RL.** Les rapports et états B2/B3 historiques
+restent intacts. Pour les contrôles ultérieurs, utiliser exclusivement `--verify`.

@@ -1,0 +1,265 @@
+{
+  "status": "completed",
+  "code": {
+    "commit": "a25e8e5ac6068f393bad98266a2bd10aca6c39dd",
+    "source": "src/supervised/final_evaluation.py",
+    "sha256": "d9b9b6c3dadf31a39a37f92ecd85a4ae42a096707db4f3955e69d024f185e2a6",
+    "tree_clean": true
+  },
+  "generation_count": 1,
+  "model_fit_count": 0,
+  "events": [
+    {
+      "at": "2026-12-11T15:37:05.453904+00:00",
+      "event": "started"
+    },
+    {
+      "at": "2026-12-11T15:37:05.461615+00:00",
+      "event": "generation_started",
+      "n": 20000,
+      "seed": 2026120702,
+      "status": "reserved_not_generated"
+    },
+    {
+      "at": "2026-12-11T15:37:05.601065+00:00",
+      "event": "test_archived",
+      "sha256_X_then_y_int64_le_C": "024a20f9507fff308f229d8dbe64f32d9f75b4a2f009d47e9c8882474a5c83e1"
+    },
+    {
+      "at": "2026-12-11T15:37:06.148908+00:00",
+      "event": "oracle_progress",
+      "rows": 500
+    },
+    {
+      "at": "2026-12-11T15:37:06.636513+00:00",
+      "event": "oracle_progress",
+      "rows": 1000
+    },
+    {
+      "at": "2026-12-11T15:37:07.158991+00:00",
+      "event": "oracle_progress",
+      "rows": 1500
+    },
+    {
+      "at": "2026-12-11T15:37:07.714767+00:00",
+      "event": "oracle_progress",
+      "rows": 2000
+    },
+    {
+      "at": "2026-12-11T15:37:08.217258+00:00",
+      "event": "oracle_progress",
+      "rows": 2500
+    },
+    {
+      "at": "2026-12-11T15:37:08.756482+00:00",
+      "event": "oracle_progress",
+      "rows": 3000
+    },
+    {
+      "at": "2026-12-11T15:37:09.251785+00:00",
+      "event": "oracle_progress",
+      "rows": 3500
+    },
+    {
+      "at": "2026-12-11T15:37:09.809458+00:00",
+      "event": "oracle_progress",
+      "rows": 4000
+    },
+    {
+      "at": "2026-12-11T15:37:10.291975+00:00",
+      "event": "oracle_progress",
+      "rows": 4500
+    },
+    {
+      "at": "2026-12-11T15:37:10.814066+00:00",
+      "event": "oracle_progress",
+      "rows": 5000
+    },
+    {
+      "at": "2026-12-11T15:37:11.345984+00:00",
+      "event": "oracle_progress",
+      "rows": 5500
+    },
+    {
+      "at": "2026-12-11T15:37:11.881032+00:00",
+      "event": "oracle_progress",
+      "rows": 6000
+    },
+    {
+      "at": "2026-12-11T15:37:12.417066+00:00",
+      "event": "oracle_progress",
+      "rows": 6500
+    },
+    {
+      "at": "2026-12-11T15:37:13.025901+00:00",
+      "event": "oracle_progress",
+      "rows": 7000
+    },
+    {
+      "at": "2026-12-11T15:37:13.649751+00:00",
+      "event": "oracle_progress",
+      "rows": 7500
+    },
+    {
+      "at": "2026-12-11T15:37:14.195676+00:00",
+      "event": "oracle_progress",
+      "rows": 8000
+    },
+    {
+      "at": "2026-12-11T15:37:14.713050+00:00",
+      "event": "oracle_progress",
+      "rows": 8500
+    },
+    {
+      "at": "2026-12-11T15:37:15.197847+00:00",
+      "event": "oracle_progress",
+      "rows": 9000
+    },
+    {
+      "at": "2026-12-11T15:37:15.694139+00:00",
+      "event": "oracle_progress",
+      "rows": 9500
+    },
+    {
+      "at": "2026-12-11T15:37:16.200345+00:00",
+      "event": "oracle_progress",
+      "rows": 10000
+    },
+    {
+      "at": "2026-12-11T15:37:16.689725+00:00",
+      "event": "oracle_progress",
+      "rows": 10500
+    },
+    {
+      "at": "2026-12-11T15:37:17.180807+00:00",
+      "event": "oracle_progress",
+      "rows": 11000
+    },
+    {
+      "at": "2026-12-11T15:37:17.691755+00:00",
+      "event": "oracle_progress",
+      "rows": 11500
+    },
+    {
+      "at": "2026-12-11T15:37:18.237528+00:00",
+      "event": "oracle_progress",
+      "rows": 12000
+    },
+    {
+      "at": "2026-12-11T15:37:18.743983+00:00",
+      "event": "oracle_progress",
+      "rows": 12500
+    },
+    {
+      "at": "2026-12-11T15:37:19.273785+00:00",
+      "event": "oracle_progress",
+      "rows": 13000
+    },
+    {
+      "at": "2026-12-11T15:37:19.820346+00:00",
+      "event": "oracle_progress",
+      "rows": 13500
+    },
+    {
+      "at": "2026-12-11T15:37:20.339389+00:00",
+      "event": "oracle_progress",
+      "rows": 14000
+    },
+    {
+      "at": "2026-12-11T15:37:20.864075+00:00",
+      "event": "oracle_progress",
+      "rows": 14500
+    },
+    {
+      "at": "2026-12-11T15:37:21.349696+00:00",
+      "event": "oracle_progress",
+      "rows": 15000
+    },
+    {
+      "at": "2026-12-11T15:37:21.870137+00:00",
+      "event": "oracle_progress",
+      "rows": 15500
+    },
+    {
+      "at": "2026-12-11T15:37:22.399486+00:00",
+      "event": "oracle_progress",
+      "rows": 16000
+    },
+    {
+      "at": "2026-12-11T15:37:22.892417+00:00",
+      "event": "oracle_progress",
+      "rows": 16500
+    },
+    {
+      "at": "2026-12-11T15:37:23.402257+00:00",
+      "event": "oracle_progress",
+      "rows": 17000
+    },
+    {
+      "at": "2026-12-11T15:37:23.886211+00:00",
+      "event": "oracle_progress",
+      "rows": 17500
+    },
+    {
+      "at": "2026-12-11T15:37:24.380986+00:00",
+      "event": "oracle_progress",
+      "rows": 18000
+    },
+    {
+      "at": "2026-12-11T15:37:24.997521+00:00",
+      "event": "oracle_progress",
+      "rows": 18500
+    },
+    {
+      "at": "2026-12-11T15:37:25.479309+00:00",
+      "event": "oracle_progress",
+      "rows": 19000
+    },
+    {
+      "at": "2026-12-11T15:37:25.994743+00:00",
+      "event": "oracle_progress",
+      "rows": 19500
+    },
+    {
+      "at": "2026-12-11T15:37:26.499803+00:00",
+      "event": "oracle_progress",
+      "rows": 20000
+    },
+    {
+      "at": "2026-12-11T15:37:26.662048+00:00",
+      "event": "predicted",
+      "family": "baseline",
+      "rows": 20000,
+      "model_unchanged": true
+    },
+    {
+      "at": "2026-12-11T15:37:26.672142+00:00",
+      "event": "predicted",
+      "family": "naive_bayes",
+      "rows": 20000,
+      "model_unchanged": true
+    },
+    {
+      "at": "2026-12-11T15:37:26.684850+00:00",
+      "event": "predicted",
+      "family": "logistic",
+      "rows": 20000,
+      "model_unchanged": true
+    },
+    {
+      "at": "2026-12-11T15:37:27.020444+00:00",
+      "event": "predicted",
+      "family": "boosting",
+      "rows": 20000,
+      "model_unchanged": true
+    },
+    {
+      "at": "2026-12-11T15:37:29.004224+00:00",
+      "event": "integrity_checked"
+    },
+    {
+      "at": "2026-12-11T15:37:29.005022+00:00",
+      "event": "completed"
+    }
+  ]
+}
